@@ -467,6 +467,12 @@
             <mat-icon class="!text-base !w-4 !h-4">more_vert</mat-icon>
           </button>
           <mat-menu #factureMoreMenu="matMenu" xPosition="before">
+            <button mat-menu-item
+                    *ngIf="(auth.isAdmin() || auth.isAdminSR()) && (factureActiveResume.statut === 'A_TRAITER' || factureActiveResume.statut === 'EN_COURS_SR')"
+                    (click)="restaurerEnBrouillon()">
+              <mat-icon class="!text-amber-600">undo</mat-icon>
+              <span class="text-amber-700">Restaurer en brouillon</span>
+            </button>
             <button mat-menu-item (click)="ouvrirModalSupprimerFacture(factureActiveResume)">
               <mat-icon class="!text-rose-600">delete_outline</mat-icon>
               <span class="text-rose-700">Supprimer la facture</span>

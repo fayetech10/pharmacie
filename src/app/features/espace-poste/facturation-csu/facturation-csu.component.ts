@@ -1088,7 +1088,11 @@ export class FacturationCsuPosteComponent implements OnInit, OnDestroy {
         const premiereLigne = (facture.lignes || []).find(l => l.dossierId === dossierId);
         const premiereDate = premiereLigne?.datePriseEnCharge;
         this.dateSoins = (dossier.datePriseEnCharge || premiereDate || dossier.createdAt || this.dateSoins).substring(0, 10);
-        this.heureSoins = (dossier.heurePriseEnCharge || premiereLigne?.heurePriseEnCharge || '').substring(0, 5);
+        // Les anciens dossiers peuvent ne pas avoir d'heure enregistrée. En modification,
+        // conserver l'heure d'origine si elle existe ; sinon reprendre l'heure actuelle
+        // automatiquement pour ne pas demander une saisie manuelle.
+        const heureEnregistree = dossier.heurePriseEnCharge || premiereLigne?.heurePriseEnCharge;
+        this.heureSoins = heureEnregistree?.substring(0, 5) || this.heureActuelle();
         this.chargerPieces(factureId, dossier);
         this.etape = 'saisie';
       },

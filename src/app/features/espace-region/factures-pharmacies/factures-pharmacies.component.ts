@@ -553,6 +553,33 @@ export class FacturesPharmaciesComponent implements OnInit {
     this.snackBar.open('Ligne médicament supprimée. Facture recalculée en temps réel !', 'OK', { duration: 4000 });
   }
 
+  restaurerEnBrouillon(): void {
+    if (!this.factureActiveResume) return;
+    const facId = this.factureActiveResume.id;
+    const facNum = this.factureActiveResume.numero;
+    if (!confirm(`Annuler l'envoi et restaurer la facture ${facNum} en brouillon ? La pharmacie pourra de nouveau la modifier.`)) {
+      return;
+    }
+    this.factureService.restaurerEnBrouillon(facId).subscribe({
+      next: () => {
+        if (this.moisSelectionne && this.moisSelectionne.factureId === facId) {
+          this.moisSelectionne.facturee = false;
+          this.moisSelectionne.montantTotal = 0;
+          this.moisSelectionne.montantSencsu = 0;
+          this.moisSelectionne.nombreBeneficiaires = 0;
+          this.moisSelectionne.statut = undefined;
+        }
+        this.niveauEntonnoir = 3;
+        this.patientSelectionne = null;
+        this.factureActiveResume = null;
+        this.snackBar.open(`Facture ${facNum} restaurée en brouillon.`, 'OK', { duration: 4000 });
+      },
+      error: (err: any) => {
+        this.snackBar.open(err?.error?.message || 'Impossible de restaurer la facture en brouillon', 'Fermer', { duration: 4000 });
+      }
+    });
+  }
+
   ouvrirModalSupprimerFacture(fac?: FactureAssigneeResume, event?: Event): void {
     if (event) event.stopPropagation();
     this.factureASupprimer = fac || this.factureActiveResume;

@@ -280,6 +280,11 @@
                   class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
             <mat-icon class="!text-sm !w-4 !h-4">table_view</mat-icon> Excel
           </button>
+          <button *ngIf="(auth.isAdmin() || auth.isAdminSR()) && (factureActiveResume.statut === 'A_TRAITER' || factureActiveResume.statut === 'EN_COURS_SR')"
+                  (click)="restaurerEnBrouillon()" type="button"
+                  class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 cursor-pointer">
+            <mat-icon class="!text-sm !w-4 !h-4">undo</mat-icon> Restaurer en brouillon
+          </button>
           <button (click)="ouvrirModalSupprimerFacture(factureActiveResume)" type="button"
                   class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-2.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 cursor-pointer">
             <mat-icon class="!text-sm !w-4 !h-4">delete_outline</mat-icon> Supprimer
