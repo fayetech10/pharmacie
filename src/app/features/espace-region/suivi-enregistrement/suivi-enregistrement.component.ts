@@ -638,7 +638,13 @@ export class SuiviEnregistrementComponent implements OnInit {
         if (!d.nom.toLowerCase().includes(qStruct) && !d.code.toLowerCase().includes(qStruct)) return false;
       }
       return true;
-    }).sort((a, b) => b.nombrePostesSaisisAujourdhui - a.nombrePostesSaisisAujourdhui);
+    }).sort((a, b) => {
+      const tsA = a.derniereSaisie ? Date.parse(a.derniereSaisie) : 0;
+      const tsB = b.derniereSaisie ? Date.parse(b.derniereSaisie) : 0;
+      const diff = (Number.isFinite(tsB) ? tsB : 0) - (Number.isFinite(tsA) ? tsA : 0);
+      if (diff !== 0) return diff;
+      return b.nombrePostesSaisisAujourdhui - a.nombrePostesSaisisAujourdhui || a.nom.localeCompare(b.nom, 'fr');
+    });
 
     this.pharmaciesFiltrees = this.pharmacies.filter(p => {
       if (!p.actif) return false;

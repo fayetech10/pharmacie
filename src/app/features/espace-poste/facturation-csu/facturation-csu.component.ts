@@ -29,7 +29,8 @@ import { ReseauService, estErreurReseau } from '../../../core/hors-ligne/reseau.
 import { PhotoPieceComponent } from '../../../shared/photo-piece/photo-piece.component';
 import {
   CATEGORIES_POSTE, CategoriePoste, FORFAIT_0_5_ANS, MOIS, categorieDe, controleAge, estContributif,
-  estForfaitaire, exigeCartePoste, libelleRegimePoste, nombrePatients, normaliser, piecesExigees, tauxSencsuPoste
+  estForfaitaire, exigeCartePoste, libelleRegimePoste, nombrePatients, normaliser, piecesExigees,
+  regimePosteSelonCategorie, tauxSencsuPoste
 } from '../poste-facturation';
 import { ChampDateComponent } from '../../../shared/champ-date/champ-date.component';
 
@@ -363,7 +364,11 @@ export class FacturationCsuPosteComponent implements OnInit, OnDestroy {
   }
 
   partPatientLigne(l: LigneSaisie): number {
-    return Math.round(this.montantLigne(l) * (1 - tauxSencsuPoste(this.regime)));
+    return Math.round(this.montantLigne(l) * (1 - tauxSencsuPoste(this.regime, this.carte?.categorie)));
+  }
+
+  get tauxSencsuAffiche(): number {
+    return Math.round(tauxSencsuPoste(this.regime, this.carte?.categorie) * 100);
   }
 
   montantLigne(l: LigneSaisie): number {
@@ -483,13 +488,20 @@ export class FacturationCsuPosteComponent implements OnInit, OnDestroy {
           }
           return;
         }
-        // Carte valide mais d'une autre catégorie (classique sur BSF / CEC, ou l'inverse) :
-        // refusée comme une carte expirée — le serveur la refuserait aussi (19/10/2026).
+        // Carte valide mais d'une catégorie non admise par le régime (classique sur BSF / CEC,
+        // ou BSF / CEC hors du contributif) : même refus côté serveur.
         const horsRegime = refusCategorie(carte.categorie, this.regime, this.libelleRegime(this.regime));
         if (horsRegime) {
           this.verification = null;
           this.refus = `${horsRegime} — La facturation ne peut pas être effectuée.`;
           return;
+        }
+        const regimeFacture = regimePosteSelonCategorie(this.regime, carte.categorie);
+        if (regimeFacture && regimeFacture !== this.regime) {
+          this.regime = regimeFacture;
+          this.categorie = categorieDe(regimeFacture) || null;
+          this.snackBar.open('Carte BSF / CEC détectée : le dossier sera ajouté à la facture BSF / CEC.',
+            'Fermer', { duration: 5000 });
         }
         this.appliquerCarte(carte);
         this.assurerUneLigne();

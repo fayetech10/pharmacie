@@ -684,10 +684,9 @@
                   <a (click)="$event.preventDefault()" class="font-semibold text-text-primary text-[14px] no-underline hover:underline">
                     {{ p.prenom }} {{ p.nom }}
                   </a>
-                  <span class="inline-flex items-center gap-1 ml-2 align-middle" *ngIf="p.pieces?.length || p.statutDossier === 'A_COMPLETER'">
-                    <span class="px-2 py-0.5 rounded-full text-[11px] font-bold"
-                          [ngClass]="p.statutDossier === 'COMPLET' ? 'bg-success-light text-success' : 'bg-amber-100 text-amber-800'">
-                      {{ p.pieces?.length ? (p.pieces!.length + (p.pieces!.length > 1 ? ' pièces' : ' pièce')) : 'À compléter' }}
+                  <span class="inline-flex items-center gap-1 ml-2 align-middle" *ngIf="p.statutDossier === 'A_COMPLETER'">
+                    <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800">
+                      À compléter
                     </span>
                   </span>
                   <!-- Mobile : date, matricule & CNI sous le nom -->

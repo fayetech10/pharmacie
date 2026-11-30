@@ -53,17 +53,16 @@ export function categorieCompatible(categorie: string | undefined, regime: Regim
   if (c.includes('CLASSIQUE') || c.includes('CONTRIBUTIF') || c.includes('NDONGO') || c.includes('DAARA') || c.includes('ELEVE') || c.includes('ÉLÈVE')) {
     attendus = [Regime.CONTRIBUTIF, Regime.NDONGO_DARA, Regime.ELEVES];
   }
-  else if (c.includes('BSF') || c.includes('CEC')) attendus = [Regime.BSF, Regime.CEC, Regime.BSF_CEC];
+  else if (c.includes('BSF') || c.includes('CEC')) attendus = [Regime.CONTRIBUTIF, Regime.BSF, Regime.CEC, Regime.BSF_CEC];
   else if (c.includes('SESAME') || c.includes('SÉSAME')) attendus = [Regime.SESAME];
   if (!attendus || !regime) return null;
   return attendus.includes(regime);
 }
 
 /**
- * Carte d'une autre catégorie que le régime choisi — une carte classique sur BSF / CEC, ou
- * l'inverse : la prise en charge est REFUSÉE (demande du 19/10/2026 ; ce n'était qu'un
- * avertissement). Rend le motif, ou null si la carte convient (ou si sa catégorie n'est pas
- * reconnue). Miroir de Regime.compatibleAvecCarte côté serveur.
+ * Carte d'une catégorie non admise par le régime choisi. Une carte BSF/CEC présentée depuis le
+ * formulaire contributif est acceptée pour être orientée vers la facture BSF/CEC. Miroir de
+ * Regime.compatibleAvecCarte côté serveur.
  */
 export function refusCategorie(categorie: string | undefined, regime: Regime | null | undefined,
                                libelleRegime: string): string | null {

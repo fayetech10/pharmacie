@@ -359,11 +359,11 @@
           <!-- Parts SEN-CSU / patient ; plus de montant total (demande du 19/10/2026). -->
           <div class="grid gap-3 sm:grid-cols-2 p-4 rounded-lg bg-field">
             <div>
-              <div class="text-[14px] text-text-secondary">Part SEN-CSU ({{ contributif ? '80' : '100' }} %)</div>
+              <div class="text-[14px] text-text-secondary">Part SEN-CSU ({{ tauxSencsuAffiche }} %)</div>
               <div class="text-[21px] font-bold text-primary">{{ totalSencsu | number:'1.0-0':'fr' }} F</div>
             </div>
             <div>
-              <div class="text-[14px] text-text-secondary">Part patient ({{ contributif ? '20' : '0' }} %)</div>
+              <div class="text-[14px] text-text-secondary">Part patient ({{ 100 - tauxSencsuAffiche }} %)</div>
               <div class="text-[21px] font-bold">{{ totalPatient | number:'1.0-0':'fr' }} F</div>
             </div>
           </div>

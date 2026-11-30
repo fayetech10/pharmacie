@@ -19,7 +19,7 @@ import { FacturationCsuPosteComponent } from '../facturation-csu/facturation-csu
 import { DossierPatientContenuComponent } from '../dossier-patient-dialog/dossier-patient-contenu.component';
 import {
   ContexteFacture, EchelonPointage, LigneIndexee, VisiteFacture, cheminFacture, clePatientVisite, dateFr, dateHeureVisite,
-  estContributif, estForfaitaire, estModifiable, exigeCartePoste, visiteACompleter, visitesFacture
+  estForfaitaire, estModifiable, exigeCartePoste, tauxSencsuPoste, visiteACompleter, visitesFacture
 } from '../poste-facturation';
 
 /** Une information affichée, seulement si elle est renseignée. */
@@ -220,7 +220,7 @@ export class PatientFactureDetailComponent implements OnInit, OnDestroy {
   }
 
   get tauxSencsu(): number {
-    return estContributif(this.facture?.regime) ? 80 : 100;
+    return Math.round(tauxSencsuPoste(this.facture?.regime, this.visite?.dossier?.categorieCarte) * 100);
   }
 
   get aCompleter(): boolean {

@@ -342,9 +342,6 @@
                   <a (click)="$event.preventDefault()" class="font-bold text-slate-900 text-[13px] no-underline hover:underline">
                     {{ p.nom }}
                   </a>
-                  <span class="inline-flex items-center gap-1 ml-1 align-middle">
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">3 pièces conformes</span>
-                  </span>
                   <span *ngIf="p.statutLigne === 'REJETEE'" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 ml-1">
                     Rejeté
                   </span>
@@ -413,7 +410,6 @@
           <div>
             <h2 class="text-base font-bold text-slate-900 flex items-center gap-2 m-0">
               <span>{{ patientSelectionne.nom }}</span>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">3 pièces conformes</span>
             </h2>
             <p class="text-xs text-slate-500 mt-0.5">
               Matricule : <span class="font-mono font-medium text-slate-800">{{ patientSelectionne.matricule }}</span>
@@ -430,7 +426,7 @@
                   class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition shadow-sm cursor-pointer"
                   title="Ouvrir le dossier patient (documents justificatifs)">
             <mat-icon class="!text-sm !w-4 !h-4">folder_shared</mat-icon>
-            Dossier (3 pièces)
+            Dossier
           </button>
         </div>
       </div>

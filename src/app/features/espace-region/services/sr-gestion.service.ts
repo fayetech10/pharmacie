@@ -148,6 +148,7 @@ export interface DistrictEnregistrementRow {
   nombreFactures: number;
   nombreBeneficiaires: number;
   montantTotal: number;
+  derniereSaisie?: string;
   statutSuiviPeriode: 'A_SAISIR' | 'EN_COURS' | 'A_CORRIGER' | 'ENVOYEE';
 }
 
@@ -729,6 +730,13 @@ export class SrGestionService {
           ));
           const statutSuiviPeriode = contientRejet ? 'A_CORRIGER' : tousEnvoyes ? 'ENVOYEE' :
             nombrePostesAvecSaisie > 0 ? 'EN_COURS' : 'A_SAISIR';
+          const derniereSaisie = facturesPostes.reduce<string | undefined>((max, f) => {
+            if (!f.derniereSaisie) return max;
+            const t = Date.parse(f.derniereSaisie);
+            if (!Number.isFinite(t)) return max;
+            if (!max) return f.derniereSaisie;
+            return t > Date.parse(max) ? f.derniereSaisie : max;
+          }, undefined);
 
           return {
             id: d.id,
@@ -740,6 +748,7 @@ export class SrGestionService {
             nombreFactures: facturesPostes.length,
             nombreBeneficiaires: facturesPostes.reduce((sum, f) => sum + f.nombreBeneficiaires, 0),
             montantTotal: facturesPostes.reduce((sum, f) => sum + f.montantTotal, 0),
+            derniereSaisie,
             statutSuiviPeriode
           };
         });

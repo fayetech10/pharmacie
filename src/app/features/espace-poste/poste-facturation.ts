@@ -136,8 +136,18 @@ export function aUnPdf(regime: Regime | null | undefined): boolean {
   return estForfaitaire(regime);
 }
 
-export function tauxSencsuPoste(regime: Regime | null | undefined): number {
+export function tauxSencsuPoste(regime: Regime | null | undefined, categorieCarte?: string | null): number {
+  const categorie = normaliser(categorieCarte);
+  if (regime === Regime.CONTRIBUTIF && (categorie.includes('bsf') || categorie.includes('cec'))) return 1;
   return estContributif(regime) ? 0.8 : 1;
+}
+
+/** Une carte BSF/CEC présentée dans le formulaire contributif rejoint la facture BSF/CEC. */
+export function regimePosteSelonCategorie(regime: Regime | null | undefined,
+                                          categorieCarte?: string | null): Regime | null | undefined {
+  const categorie = normaliser(categorieCarte);
+  return regime === Regime.CONTRIBUTIF && (categorie.includes('bsf') || categorie.includes('cec'))
+    ? Regime.BSF_CEC : regime;
 }
 
 /**
