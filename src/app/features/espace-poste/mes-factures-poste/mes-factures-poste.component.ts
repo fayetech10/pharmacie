@@ -19,6 +19,7 @@ import { StatusBadgeComponent } from '../../../shared/status-badge/status-badge.
 import {
   MOIS, REGIMES_POSTE, aUnPdf, estModifiable, libelleRegimePoste, nombrePatients, telecharger
 } from '../poste-facturation';
+import { finDuMoisAtteinte, libelleEnvoiPossible } from '../../../core/utils/fin-de-mois';
 
 interface LigneMois {
   mois: number;
@@ -218,13 +219,17 @@ export class MesFacturesPosteComponent implements OnInit {
   }
 
   peutEnvoyer(facture: FactureStructure): boolean {
-    return estModifiable(facture.statut) && (facture.lignes?.length || 0) > 0 && this.aCompleter(facture) === 0;
+    return estModifiable(facture.statut)
+      && (facture.lignes?.length || 0) > 0
+      && this.aCompleter(facture) === 0
+      && finDuMoisAtteinte(facture.mois, facture.annee);
   }
 
   raisonNonEnvoi(facture: FactureStructure): string {
     if (!estModifiable(facture.statut)) return 'Facture déjà envoyée';
     if (!facture.lignes?.length) return 'Aucune prestation facturée';
     if (this.aCompleter(facture)) return `${this.aCompleter(facture)} dossier(s) patient à compléter`;
+    if (!finDuMoisAtteinte(facture.mois, facture.annee)) return libelleEnvoiPossible(facture.mois, facture.annee);
     return '';
   }
 

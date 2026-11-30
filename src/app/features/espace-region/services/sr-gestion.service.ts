@@ -72,6 +72,8 @@ export interface FactureAssigneeResume {
   controleurId?: string;
   controleurNom?: string;
   dateAssignation?: string;
+  /** Date et heure de la dernière saisie ou modification de la facture. */
+  derniereSaisie?: string;
   commentaireRejet?: string;
   factureOrigine?: FactureStructure | Facture;
   /** Résumé anonyme d'une facture encore en brouillon, fourni par /suivi-saisies. */
@@ -525,6 +527,7 @@ export class SrGestionService {
             controleurId: fs.controleurId,
             controleurNom: fs.controleurNom,
             dateAssignation: fs.dateAssignation ? String(fs.dateAssignation) : undefined,
+            derniereSaisie: fs.updatedAt || fs.createdAt,
             commentaireRejet: fs.commentaireRejet,
             factureOrigine: fs
           });
@@ -558,6 +561,7 @@ export class SrGestionService {
             controleurId: fp.controleurId,
             controleurNom: fp.controleurNom,
             dateAssignation: fp.dateAssignation ? String(fp.dateAssignation) : undefined,
+            derniereSaisie: fp.updatedAt || fp.createdAt,
             commentaireRejet: fp.commentaireRejet,
             factureOrigine: fp
           });
@@ -973,9 +977,18 @@ export class SrGestionService {
           montantSencsu: f.montantSencsu,
           nombreBeneficiaires: f.nombreBeneficiaires,
           statut: f.statut,
+          derniereSaisie: f.derniereSaisie,
           resumeSeul: true
         }));
-      return [...brouillons, ...visibles].sort((a, b) => b.annee - a.annee || b.mois - a.mois || a.regime.localeCompare(b.regime));
+      return [...brouillons, ...visibles].sort((a, b) => {
+        const derniereSaisieA = a.derniereSaisie ? Date.parse(a.derniereSaisie) : 0;
+        const derniereSaisieB = b.derniereSaisie ? Date.parse(b.derniereSaisie) : 0;
+        return (Number.isFinite(derniereSaisieB) ? derniereSaisieB : 0)
+          - (Number.isFinite(derniereSaisieA) ? derniereSaisieA : 0)
+          || b.annee - a.annee
+          || b.mois - a.mois
+          || a.regime.localeCompare(b.regime);
+      });
     }));
   }
 

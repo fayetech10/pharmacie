@@ -559,6 +559,9 @@
               <td class="py-3 px-3 text-slate-700 font-bold">
                 {{ getMoisLibelle(f.mois) }} {{ f.annee }}
                 <div class="text-[10px] font-normal text-slate-500">{{ f.numero }} · {{ f.nombreBeneficiaires }} bénéficiaire(s)</div>
+                <div *ngIf="f.derniereSaisie" class="text-[10px] font-medium text-emerald-700">
+                  Dernière saisie : {{ formatDateHeureSaisie(f.derniereSaisie) }}
+                </div>
               </td>
               <td class="py-3 px-4 text-right font-bold font-mono text-slate-900">{{ formatMontant(f.montantTotal) }}</td>
               <td class="py-3 px-4 text-right font-bold font-mono text-emerald-700">{{ formatMontant(f.montantSencsu) }}</td>

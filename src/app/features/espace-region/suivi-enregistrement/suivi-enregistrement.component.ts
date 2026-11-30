@@ -1171,6 +1171,22 @@ export class SuiviEnregistrementComponent implements OnInit {
     return h && jour !== '-' ? `${jour} à ${h}` : jour;
   }
 
+  formatDateHeureSaisie(value?: string): string {
+    if (!value) return 'Date indisponible';
+    const local = value.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
+    const avecFuseau = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(value);
+    if (local && !avecFuseau) return `${local[3]}/${local[2]}/${local[1]} à ${local[4]}:${local[5]}`;
+
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return value;
+    const parts = new Intl.DateTimeFormat('fr-FR', {
+      timeZone: 'Africa/Dakar', day: '2-digit', month: '2-digit', year: 'numeric',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+    }).formatToParts(date);
+    const part = (type: string) => parts.find(item => item.type === type)?.value || '';
+    return `${part('day')}/${part('month')}/${part('year')} à ${part('hour')}:${part('minute')}`;
+  }
+
   getInitiales(prenom?: string, nom?: string): string {
     const p = prenom ? prenom.charAt(0).toUpperCase() : '';
     const n = nom ? nom.charAt(0).toUpperCase() : '';

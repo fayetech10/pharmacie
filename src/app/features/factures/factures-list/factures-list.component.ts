@@ -21,6 +21,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { FormsModule } from '@angular/forms';
 import { StatusBadgeComponent } from '../../../shared/status-badge/status-badge.component';
 import { apparenceStatut } from '../../../core/models/statuts';
+import { finDuMoisAtteinte, libelleEnvoiPossible } from '../../../core/utils/fin-de-mois';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { ConfirmService } from '../../../core/services/confirm.service';
@@ -681,6 +682,10 @@ export class FacturesListComponent implements OnInit, OnChanges {
   /** Envoyer une facture (depuis la vue mensuelle). */
   envoyerFacture(f: UnifiedFacture) {
     if (f.providerType !== 'PHARMACIE') return; // Only pharmacies have 'envoyer' from here currently
+    if (!finDuMoisAtteinte(f.mois, f.annee)) {
+      this.snackBar.open(libelleEnvoiPossible(f.mois, f.annee), 'Fermer', { duration: 4000 });
+      return;
+    }
     this.confirm.ask({
       title: 'Envoyer la facture',
       message: 'Êtes-vous sûr de vouloir envoyer cette facture au service régional ? Vous ne pourrez plus la modifier.',

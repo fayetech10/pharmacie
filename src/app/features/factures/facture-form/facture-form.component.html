@@ -9,7 +9,9 @@
     <div page-header-title>
       <h1>{{ isEditMode ? 'Corriger la facture' : 'Facturation pharmacie' }}</h1>
     </div>
-    <div class="page-head-actions" *ngIf="facture && factureLignesCount > 0" page-header-actions>
+    <div class="page-head-actions"
+         *ngIf="facture && factureLignesCount > 0 && (facture.statut === 'BROUILLON' || facture.statut === 'REJETEE_SR')"
+         page-header-actions>
       <button type="button" class="btn btn-primary" *ngIf="finDuMois; else envoiPlusTard" (click)="envoyerFacture()">
         <mat-icon>send</mat-icon> Envoyer la facture
       </button>
