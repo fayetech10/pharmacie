@@ -624,8 +624,9 @@
           <mat-icon class="!text-sm !w-4 !h-4">edit</mat-icon> Modifier la facture
         </button>
         <button *ngIf="!factureSelectionnee.resumeSeul" type="button" (click)="ouvrirModalSupprimerFacture(factureSelectionnee)"
-                class="btn btn-outline btn-sm text-red-600 hover:bg-red-50 border-red-200">
-          <mat-icon class="!text-sm !w-4 !h-4">delete_forever</mat-icon> Supprimer la facture
+                class="btn btn-ghost btn-sm !p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50"
+                title="Supprimer la facture" aria-label="Supprimer la facture">
+          <mat-icon class="!text-base !w-4 !h-4">delete_outline</mat-icon>
         </button>
       </div>
     </div>

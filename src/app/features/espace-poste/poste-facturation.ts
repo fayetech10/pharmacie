@@ -219,7 +219,7 @@ export function codeDepuis(designation: string): string {
 }
 
 export function normaliser(texte: string | null | undefined): string {
-  return (texte || '').normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
+  return String(texte ?? '').normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
 }
 
 /**
@@ -237,7 +237,7 @@ export function nombrePatients(facture: FactureStructure | null | undefined): nu
 /** Clé « même patient » d'un dossier : son matricule, à défaut prénom + nom + date de naissance. */
 export function clePatientDossier(d: DossierPatient): string {
   return normaliser(d.matricule)
-    || `n:${normaliser(`${d.prenom || ''}|${d.nom || ''}|${(d.dateNaissance || '').substring(0, 10)}`)}`;
+    || `n:${normaliser(`${d.prenom || ''}|${d.nom || ''}|${typeof d.dateNaissance === 'string' ? d.dateNaissance.substring(0, 10) : ''}`)}`;
 }
 
 /** Ligne de la facture avec sa position, pour la modifier ou la supprimer côté serveur. */
@@ -291,15 +291,16 @@ export interface VisiteFacture {
  */
 export function dateHeureVisite(v: VisiteFacture): string {
   const date = dateFr(v.date);
-  const heure = (v.dossier?.heurePriseEnCharge
-    || v.lignes.find(l => l.heurePriseEnCharge)?.heurePriseEnCharge || '').substring(0, 5);
+  const heureBrute = v.dossier?.heurePriseEnCharge
+    || v.lignes.find(l => l?.heurePriseEnCharge)?.heurePriseEnCharge || '';
+  const heure = typeof heureBrute === 'string' ? heureBrute.substring(0, 5) : '';
   return date && heure ? `${date} à ${heure}` : date;
 }
 
 /** Clé « même patient » d'une visite : son matricule, à défaut prénom + nom + date de naissance. */
 export function clePatientVisite(v: VisiteFacture): string {
   return normaliser(v.matricule)
-    || `n:${normaliser(`${v.prenom}|${v.nom}|${(v.dateNaissance || '').substring(0, 10)}`)}`;
+    || `n:${normaliser(`${v.prenom}|${v.nom}|${typeof v.dateNaissance === 'string' ? v.dateNaissance.substring(0, 10) : ''}`)}`;
 }
 
 /** Visite à compléter : son dossier est « à compléter » (bloque l'envoi de la facture). */
@@ -314,8 +315,9 @@ export function visiteACompleter(v: VisiteFacture): boolean {
  */
 export function visitesFacture(facture: FactureStructure | null | undefined): VisiteFacture[] {
   if (!facture) return [];
-  const jour = (iso?: string) => (iso || '').substring(0, 10);
-  const dossiers = new Map((facture.dossiers || []).map(d => [d.id, d]));
+  const jour = (iso?: string | null) => typeof iso === 'string' ? iso.substring(0, 10) : '';
+  const dossiersValides = (facture.dossiers || []).filter((d): d is DossierPatient => !!d && !!d.id);
+  const dossiers = new Map(dossiersValides.map(d => [d.id, d]));
   const parCle = new Map<string, VisiteFacture>();
 
   const nouvelle = (cle: string, dossier?: DossierPatient, ligne?: LigneFactureStructure): VisiteFacture => {
@@ -338,6 +340,9 @@ export function visitesFacture(facture: FactureStructure | null | undefined): Vi
   };
 
   (facture.lignes || []).forEach((ligne, index) => {
+    // Une ancienne facture mal formée peut contenir une ligne null. On garde son index
+    // d'origine pour que la suppression/modification des lignes suivantes reste correcte.
+    if (!ligne) return;
     const cle = ligne.dossierId || ligne.lettreGarantieNumero || `${ligne.patientPrenom || ''}|${ligne.patientNom || ''}`;
     let v = parCle.get(cle);
     if (!v) {
@@ -360,20 +365,20 @@ export function visitesFacture(facture: FactureStructure | null | undefined): Vi
   });
 
   // Dossiers sans prestation (enregistrés « à compléter ») : ils figurent aussi.
-  for (const d of facture.dossiers || []) {
+  for (const d of dossiersValides) {
     if (!parCle.has(d.id)) parCle.set(d.id, nouvelle(d.id, d));
   }
 
   const visites = Array.from(parCle.values());
   // Pièces jointes rangées par lettre de garantie (saisie d'un centre).
   for (const doc of facture.documentsComplementaires || []) {
-    if (!doc.lettreGarantieNumero) continue;
+    if (!doc?.lettreGarantieNumero) continue;
     visites.find(v => v.lettreNumero === doc.lettreGarantieNumero)?.documents.push(doc);
   }
   // Ticket de caisse enregistré au niveau de la facture (anciennes données).
   if (facture.ticketCaisse) {
     for (const v of visites) {
-      if (!v.documents.some(d => (d.titre || '').toLowerCase().includes('ticket'))) {
+      if (!v.documents.some(d => (d?.titre || '').toLowerCase().includes('ticket'))) {
         v.documents.push({ titre: 'Ticket de caisse', image: facture.ticketCaisse });
       }
     }
@@ -464,7 +469,7 @@ export function visiteCorrespond(v: VisiteFacture, terme: string): boolean {
 
 /** Date ISO (aaaa-mm-jj…) affichée jj/mm/aaaa ; vide si absente. */
 export function dateFr(iso?: string | null): string {
-  if (!iso) return '';
+  if (typeof iso !== 'string' || !iso) return '';
   const [a, m, j] = iso.substring(0, 10).split('-');
   return `${j}/${m}/${a}`;
 }
