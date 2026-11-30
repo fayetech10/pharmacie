@@ -227,6 +227,23 @@ export class FactureDetailComponent implements OnInit {
     });
   }
 
+  /** Admin / SR : remet la facture en brouillon (annule un envoi fait par erreur). */
+  restaurerEnBrouillon() {
+    this.openConfirm(
+      'Restaurer en brouillon',
+      'Cette action annule l\'envoi et remet la facture en brouillon. La pharmacie pourra la modifier et la renvoyer. Continuer ?',
+      () => {
+        this.factureService.restaurerEnBrouillon(this.facture.id).subscribe({
+          next: (f) => {
+            this.facture = f;
+            this.snackBar.open('Facture restaurée en brouillon', 'Fermer', { duration: 3000 });
+          },
+          error: (e: any) => this.showError(e)
+        });
+      }
+    );
+  }
+
   valider() {
     const transmet = this.authService.isServiceRegional();
     const title = transmet ? 'Transmettre la facture au central' : 'Valider la facture';

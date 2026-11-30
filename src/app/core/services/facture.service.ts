@@ -85,6 +85,11 @@ export class FactureService {
     return this.api.post<Facture>(`/factures/${id}/envoyer`, {}).pipe(tap(() => this.events.notifyFactureEnvoyee(id, 'PHARMACIE')), this.notify());
   }
 
+  /** Admin / SR : remet une facture pharmacie envoyée en brouillon. */
+  restaurerEnBrouillon(id: string): Observable<Facture> {
+    return this.api.post<Facture>(`/factures/${id}/restaurer-brouillon`, {}).pipe(this.notify());
+  }
+
   assignerAutomatiquement(id: string): Observable<Facture> {
     return this.api.post<Facture>(`/factures/${id}/assigner-automatiquement`, {}).pipe(this.notify());
   }

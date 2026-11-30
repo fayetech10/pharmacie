@@ -197,6 +197,10 @@ export class StructureService {
   envoyerFacture(id: string): Observable<FactureStructure> {
     return this.api.post<FactureStructure>(`/factures-structure/${id}/envoyer`, {}).pipe(tap(() => this.factureEvents.notifyFactureEnvoyee(id, 'STRUCTURE')));
   }
+  /** Admin / SR : remet une facture envoyée en brouillon. */
+  restaurerEnBrouillon(id: string): Observable<FactureStructure> {
+    return this.api.post<FactureStructure>(`/factures-structure/${id}/restaurer-brouillon`, {});
+  }
   /** Envoi groupé de la facture mensuelle : tous les brouillons du régime + mois/année. */
   envoyerGroupe(regime: string, mois: number, annee: number): Observable<FactureStructure[]> {
     return this.api.post<FactureStructure[]>('/factures-structure/envoyer-groupe', { regime, mois, annee }).pipe(tap(res => { if (Array.isArray(res)) res.forEach(f => this.factureEvents.notifyFactureEnvoyee(f.id, 'STRUCTURE')); }));

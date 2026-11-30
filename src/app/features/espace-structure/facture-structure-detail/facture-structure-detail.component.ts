@@ -379,6 +379,18 @@ export class FactureStructureDetailComponent implements OnInit {
     });
   }
 
+  /** Admin / SR : remet la facture de structure en brouillon (annule un envoi fait par erreur). */
+  restaurerEnBrouillon() {
+    this.confirm.ask({
+      title: 'Restaurer en brouillon',
+      message: 'Cette action annule l\'envoi et remet la facture en brouillon. La structure pourra la modifier et la renvoyer. Continuer ?',
+      confirmText: 'Restaurer',
+      danger: true
+    }).subscribe(ok => {
+      if (ok) this.action(() => this.structureService.restaurerEnBrouillon(this.facture!.id), 'Facture restaurée en brouillon.');
+    });
+  }
+
   supprimer() {
     const f = this.facture!;
     const statut = f.statut === 'BROUILLON' ? 'en brouillon' : 'à l\'étape « ' + this.libelleStatut + ' »';

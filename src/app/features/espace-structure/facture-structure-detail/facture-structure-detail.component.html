@@ -111,6 +111,13 @@
                 <mat-icon class="!text-red-700">delete_outline</mat-icon>
                 <span class="text-red-700">Supprimer la facture</span>
               </button>
+              <!-- Admin / SR : restauration en brouillon d'une facture envoyée par erreur -->
+              <button mat-menu-item
+                      *ngIf="(auth.isAdmin() || auth.isAdminSR()) && (f.statut === 'ENVOYEE' || f.statut === 'SOUMISE_CS')"
+                      (click)="restaurerEnBrouillon()" [disabled]="busy">
+                <mat-icon class="!text-orange-600">undo</mat-icon>
+                <span class="text-orange-600">Restaurer en brouillon</span>
+              </button>
             </mat-menu>
           </div>
         </div>

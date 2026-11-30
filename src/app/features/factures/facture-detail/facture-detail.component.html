@@ -93,6 +93,11 @@
                 <mat-icon class="text-warn">delete</mat-icon>
                 <span>Supprimer</span>
               </button>
+              <button mat-menu-item *ngIf="(authService.isAdmin() || authService.isAdminSR()) && (facture.statut === 'ENVOYEE')"
+                      (click)="restaurerEnBrouillon()" class="text-warn">
+                <mat-icon class="text-warn">undo</mat-icon>
+                <span>Restaurer en brouillon</span>
+              </button>
             </mat-menu>
           </div>
         </div>
