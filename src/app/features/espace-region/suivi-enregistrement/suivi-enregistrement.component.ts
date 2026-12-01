@@ -267,6 +267,9 @@ export class SuiviEnregistrementComponent implements OnInit {
       this.prestataireSelectionne = ctx.prestataireSelectionne;
       this.facturesDuPrestataire = ctx.facturesDuPrestataire;
       this.factureSelectionnee = ctx.factureSelectionnee;
+      // Garder le filtre de factures aligné sur la période choisie en revenant
+      // d'une fiche patient ou d'une facture.
+      this.filtreMoisFacture = ctx.moisSuivi;
       this.patientsDeLaFacture = ctx.factureSelectionnee
         ? this.srService.getPatientsPourFacture(ctx.factureSelectionnee)
         : ctx.patientsDeLaFacture;
@@ -426,6 +429,9 @@ export class SuiviEnregistrementComponent implements OnInit {
     // 4. Vue prestataire (hôpital / pharmacie) -> factures
     if (this.routePrestataireId) {
       const pid = this.routePrestataireId;
+      // La liste du prestataire doit s'ouvrir sur le mois choisi dans le suivi,
+      // y compris après une navigation par URL.
+      this.filtreMoisFacture = this.moisSuivi;
       if (this.prestataireSelectionne?.id === pid && !this.districtSelectionne && this.vueMode === 'FACTURES') return;
       const prestataire = this.structures.find(s => s.id === pid) || this.pharmacies.find(p => p.id === pid);
       if (prestataire) {
@@ -450,6 +456,7 @@ export class SuiviEnregistrementComponent implements OnInit {
   private appliquerPosteSelectionne(poste: PostePolariseRow): void {
     this.posteSelectionne = poste;
     this.prestataireSelectionne = poste;
+    this.filtreMoisFacture = this.moisSuivi;
     this.factureSelectionnee = null;
     this.vueMode = 'FACTURES';
     this.rafraichirFacturesPrestataire(poste.id);
@@ -510,6 +517,7 @@ export class SuiviEnregistrementComponent implements OnInit {
 
   ouvrirFacturesPrestataire(p: StructureEnregistrementRow | PharmacieEnregistrementRow): void {
     this.prestataireSelectionne = p;
+    this.filtreMoisFacture = this.moisSuivi;
     this.districtSelectionne = null;
     this.posteSelectionne = null;
     this.factureSelectionnee = null;
