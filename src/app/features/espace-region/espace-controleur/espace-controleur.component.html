@@ -645,7 +645,7 @@
   <!-- ============================================================== -->
   <!-- MODAL : VISUALISATION DU DOSSIER PATIENT                       -->
   <!-- ============================================================== -->
-  <div *ngIf="afficherModalDossier && patientDossierActif" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" (click)="afficherModalDossier = false">
+  <div *ngIf="afficherModalDossier && patientDossierActif" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" (click)="fermerDossier()">
     <section role="dialog" aria-modal="true" aria-labelledby="titre-dossier-controle" class="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl" (click)="$event.stopPropagation()">
       <header class="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 md:px-5">
         <div class="flex min-w-0 items-center gap-2.5">
@@ -655,7 +655,7 @@
             <p class="mt-0.5 truncate font-mono text-[11px] text-slate-500">Matricule : {{ patientDossierActif.matricule || '—' }} · CNI : {{ patientDossierActif.cni || '—' }}</p>
           </div>
         </div>
-        <button type="button" (click)="afficherModalDossier = false" aria-label="Fermer le dossier" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500">
+        <button type="button" (click)="fermerDossier()" aria-label="Fermer le dossier" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500">
           <mat-icon>close</mat-icon>
         </button>
       </header>
@@ -690,10 +690,32 @@
           <p class="mt-2 text-sm font-semibold text-slate-700">Aucune pièce déclarée</p>
           <p class="mt-1 text-xs text-slate-500">Les données disponibles pour cette facture ne contiennent pas de pièce justificative.</p>
         </div>
+
+        <section *ngIf="factureEnControle?.typeEtablissement === 'STRUCTURE'" class="mt-5 overflow-hidden rounded-xl border border-emerald-200 bg-white">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-emerald-100 bg-emerald-50/70 px-3 py-3">
+            <div class="flex items-center gap-2">
+              <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-100 text-emerald-800"><mat-icon class="!h-5 !w-5 !text-xl">medical_information</mat-icon></span>
+              <div>
+                <h4 class="m-0 text-xs font-bold text-slate-900">Attestation de soins</h4>
+                <p class="m-0 mt-0.5 text-[10px] text-slate-500">Document associé à cette facture et à ce patient</p>
+              </div>
+            </div>
+            <button type="button" (click)="telechargerAttestationSoins()" [disabled]="telechargementAttestationEnCours"
+                    class="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-emerald-200 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 disabled:cursor-wait disabled:opacity-60">
+              <mat-icon class="!h-4 !w-4 !text-base">{{ telechargementAttestationEnCours ? 'sync' : 'download' }}</mat-icon>
+              {{ telechargementAttestationEnCours ? 'Préparation…' : 'Télécharger le PDF' }}
+            </button>
+          </div>
+          <div class="flex min-h-32 items-center justify-center bg-slate-50 p-3">
+            <img *ngIf="attestationSoinsImageUrl" [src]="attestationSoinsImageUrl" alt="Aperçu de l’attestation de soins" loading="lazy" class="max-h-[28rem] max-w-full rounded-md object-contain shadow-sm">
+            <span *ngIf="attestationSoinsChargement" class="inline-flex items-center gap-2 text-xs text-slate-500"><mat-icon class="!h-4 !w-4 !text-base animate-spin">sync</mat-icon>Chargement de l’attestation…</span>
+            <span *ngIf="!attestationSoinsChargement && !attestationSoinsImageUrl && attestationSoinsErreur" class="text-center text-xs text-slate-500">Aperçu indisponible. Vous pouvez essayer de télécharger le PDF.</span>
+          </div>
+        </section>
       </div>
 
       <footer class="flex justify-end border-t border-slate-100 bg-slate-50/70 p-3">
-        <button type="button" (click)="afficherModalDossier = false" class="min-h-10 rounded-lg bg-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500">Fermer</button>
+        <button type="button" (click)="fermerDossier()" class="min-h-10 rounded-lg bg-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500">Fermer</button>
       </footer>
     </section>
   </div>

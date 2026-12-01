@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
@@ -54,7 +54,7 @@ export type ModeControleur = 'FACTURES' | 'CONTROLE';
   imports: [CommonModule, FormsModule, MatIconModule, MatTooltipModule, MatSnackBarModule],
   templateUrl: './espace-controleur.component.html'
 })
-export class EspaceControleurComponent implements OnInit {
+export class EspaceControleurComponent implements OnInit, OnDestroy {
   // Parcours direct :
   // - FACTURES : Liste des factures affectées au contrôleur
   // - CONTROLE : Écran de vérification approfondie de la facture
@@ -101,6 +101,11 @@ export class EspaceControleurComponent implements OnInit {
   afficherModalDossier = false;
   patientDossierActif: PatientControleLigne | null = null;
   piecesDossier: Record<string, { image?: string; chargement: boolean; erreur: boolean }> = {};
+  attestationSoinsImageUrl: string | null = null;
+  attestationSoinsChargement = false;
+  attestationSoinsErreur = false;
+  telechargementAttestationEnCours = false;
+  private requeteAttestationSoins = 0;
 
   loading = false;
   factureDetailEnChargementId: string | null = null;
@@ -798,9 +803,29 @@ export class EspaceControleurComponent implements OnInit {
   }
 
   voirDossier(p: PatientControleLigne): void {
+    this.libererApercuAttestationSoins();
+    const requete = ++this.requeteAttestationSoins;
     this.patientDossierActif = p;
     this.piecesDossier = {};
     this.afficherModalDossier = true;
+    this.attestationSoinsChargement = false;
+    this.attestationSoinsErreur = false;
+    const facture = this.factureEnControle;
+    if (facture?.typeEtablissement === 'STRUCTURE') {
+      this.attestationSoinsChargement = true;
+      this.structureService.attestationSoinsImage(facture.id, p.id).subscribe({
+        next: blob => {
+          if (requete !== this.requeteAttestationSoins || this.patientDossierActif?.id !== p.id) return;
+          this.attestationSoinsImageUrl = URL.createObjectURL(blob);
+          this.attestationSoinsChargement = false;
+        },
+        error: () => {
+          if (requete !== this.requeteAttestationSoins) return;
+          this.attestationSoinsChargement = false;
+          this.attestationSoinsErreur = true;
+        }
+      });
+    }
     const typesPieceConnus: TypePiece[] = ['TICKET_CAISSE', 'CNI_RECTO', 'CNI_VERSO', 'EXTRAIT_NAISSANCE', 'CARTE_ASSURE', 'PHOTO_ASSURE'];
     for (const type of p.pieces) {
       this.piecesDossier[type] = { chargement: false, erreur: false };
@@ -817,6 +842,45 @@ export class EspaceControleurComponent implements OnInit {
         this.piecesDossier[type].erreur = true;
       }
     }
+  }
+
+  telechargerAttestationSoins(): void {
+    const facture = this.factureEnControle;
+    const patient = this.patientDossierActif;
+    if (!facture || facture.typeEtablissement !== 'STRUCTURE' || !patient || this.telechargementAttestationEnCours) return;
+
+    this.telechargementAttestationEnCours = true;
+    this.structureService.attestationSoinsPdf(facture.id, patient.id).subscribe({
+      next: blob => {
+        const nomPatient = `${patient.prenom || ''}_${patient.nom || patient.matricule || patient.id}`
+          .trim().replace(/[^a-zA-Z0-9_-]+/g, '_');
+        this.declencherDownload(blob, `Attestation_soins_${nomPatient}.pdf`);
+        this.telechargementAttestationEnCours = false;
+      },
+      error: () => {
+        this.telechargementAttestationEnCours = false;
+        this.snackBar.open('Impossible de télécharger l’attestation de soins.', 'Fermer', { duration: 4500 });
+      }
+    });
+  }
+
+  fermerDossier(): void {
+    this.afficherModalDossier = false;
+    this.patientDossierActif = null;
+    this.requeteAttestationSoins++;
+    this.attestationSoinsChargement = false;
+    this.attestationSoinsErreur = false;
+    this.libererApercuAttestationSoins();
+  }
+
+  private libererApercuAttestationSoins(): void {
+    if (this.attestationSoinsImageUrl) URL.revokeObjectURL(this.attestationSoinsImageUrl);
+    this.attestationSoinsImageUrl = null;
+  }
+
+  ngOnDestroy(): void {
+    this.requeteAttestationSoins++;
+    this.libererApercuAttestationSoins();
   }
 
   aLaPiece(patient: PatientControleLigne, type: string): boolean {
