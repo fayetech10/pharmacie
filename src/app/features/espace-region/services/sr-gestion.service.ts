@@ -677,11 +677,13 @@ export class SrGestionService {
         const districtMap = new Map<string, District>(districts.map(d => [d.id, d]));
 
         // Indexation O(1) des saisies filtrées par structure
+        const anneeCible = Number(annee);
+        const moisCible = mois !== undefined ? Number(mois) : undefined;
         const saisiesParStructure = new Map<string, FactureSaisieSuivi[]>();
         for (const f of (saisies || [])) {
-          if (f.annee === annee &&
-              (mois === undefined || f.mois === mois) &&
-              (trimestre === undefined || Math.ceil(f.mois / 3) === trimestre)) {
+          if (Number(f.annee) === anneeCible &&
+              (moisCible === undefined || Number(f.mois) === moisCible) &&
+              (trimestre === undefined || Math.ceil(Number(f.mois) / 3) === trimestre)) {
             let list = saisiesParStructure.get(f.structureSanitaireId);
             if (!list) {
               list = [];
@@ -698,9 +700,9 @@ export class SrGestionService {
         const facturesPharmacieParId = new Map<string, FactureAssigneeResume[]>();
         for (const f of (factures || [])) {
           if (f.typeEtablissement === 'PHARMACIE' &&
-              f.annee === annee &&
-              (mois === undefined || f.mois === mois) &&
-              (trimestre === undefined || Math.ceil(f.mois / 3) === trimestre)) {
+              Number(f.annee) === anneeCible &&
+              (moisCible === undefined || Number(f.mois) === moisCible) &&
+              (trimestre === undefined || Math.ceil(Number(f.mois) / 3) === trimestre)) {
             let list = facturesPharmacieParId.get(f.etablissementId);
             if (!list) {
               list = [];
@@ -905,9 +907,11 @@ export class SrGestionService {
         // Utiliser les résumés des factures réelles en plus du flux de suivi des
         // saisies (qui inclut les brouillons). Cela garde les factures soumises
         // visibles pour les périodes historiques même si le résumé de suivi est incomplet.
+        const anneeCible = Number(annee);
+        const moisCible = mois !== undefined ? Number(mois) : undefined;
         const saisiesParId = new Map<string, FactureSaisieSuivi>();
         for (const f of (factures || [])) {
-          if (f.typeEtablissement !== 'STRUCTURE' || f.annee !== annee || (mois && Number(f.mois) !== Number(mois))) continue;
+          if (f.typeEtablissement !== 'STRUCTURE' || Number(f.annee) !== anneeCible || (moisCible && Number(f.mois) !== moisCible)) continue;
           saisiesParId.set(f.id, {
             factureId: f.id,
             numero: f.numero,
@@ -923,7 +927,7 @@ export class SrGestionService {
           });
         }
         for (const f of (saisies || [])) {
-          if (f.annee === annee && (!mois || Number(f.mois) === Number(mois))) {
+          if (Number(f.annee) === anneeCible && (!moisCible || Number(f.mois) === moisCible)) {
             saisiesParId.set(f.factureId, f);
           }
         }
@@ -955,7 +959,7 @@ export class SrGestionService {
             nom: def.nom,
             districtId: districtId,
             districtNom: districtNom,
-            type: def.typeStructure || 'PS',
+            type: typeEffectifStructure(def),
             actif: true,
             saisieActive: hasSaisie,
             saisieAujourdhui: setSaisiesAujourdhui.has(def.id),
@@ -978,21 +982,22 @@ export class SrGestionService {
    * Récupère en temps réel toutes les factures d'un prestataire
    */
   getFacturesParPrestataire(prestataireId: string, annee: number): Observable<FactureAssigneeResume[]> {
+    const anneeCible = Number(annee);
     return forkJoin({
       factures: this.getToutesFacturesResumes(true, true),
-      saisies: this.getSaisiesPourSuivi(annee).pipe(catchError(() => of([]))),
+      saisies: this.getSaisiesPourSuivi(anneeCible).pipe(catchError(() => of([]))),
       structures: this.structureService.getStructures().pipe(catchError(() => of([])))
     }).pipe(map(({ factures, saisies, structures }) => {
       const visibles = factures.filter(f => {
         const idEtablissement = f.typeEtablissement === 'STRUCTURE'
           ? (f.factureOrigine as FactureStructure | undefined)?.structureSanitaireId || f.etablissementId
           : f.etablissementId;
-        return idEtablissement === prestataireId && f.annee === annee;
+        return idEtablissement === prestataireId && Number(f.annee) === anneeCible;
       });
       const idsVisibles = new Set(visibles.map(f => f.id));
       const structure = structures.find(s => s.id === prestataireId);
       const brouillons = saisies
-        .filter(f => f.structureSanitaireId === prestataireId && f.annee === annee && f.statut === 'BROUILLON' && !idsVisibles.has(f.factureId))
+        .filter(f => f.structureSanitaireId === prestataireId && Number(f.annee) === anneeCible && f.statut === 'BROUILLON' && !idsVisibles.has(f.factureId))
         .map(f => ({
           id: f.factureId,
           numero: f.numero || `FAC-${f.mois}${f.annee}`,

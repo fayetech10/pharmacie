@@ -1,5 +1,5 @@
 import { Component, OnInit, DestroyRef, inject } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -152,8 +152,11 @@ export class SuiviEnregistrementComponent implements OnInit {
   districtSelectionne: DistrictEnregistrementRow | null = null;
   postesDuDistrict: PostePolariseRow[] = [];
   posteSelectionne: PostePolariseRow | null = null;
+  chargementPostes = false;
+  erreurPostes = false;
   searchPoste = '';
   inclurePostesSansSaisie = false;
+  private requetePostesDistrict = 0;
 
   // Filtre par régime pour la consultation des factures d'un poste / prestataire
   filtreMoisFacture: number = new Date().getMonth() + 1; // 0 = Tous les mois, 1..12 = mois ciblé
@@ -174,6 +177,7 @@ export class SuiviEnregistrementComponent implements OnInit {
   chargementFacturesPrestataire = false;
   erreurFacturesPrestataire = false;
   chargementDetailFacture = false;
+  montantTotalFacturesFiltrees = 0;
   searchFacture = '';
   private requeteFacturesPrestataire = 0;
   private cibleFacturesPrestataire = '';
@@ -182,6 +186,8 @@ export class SuiviEnregistrementComponent implements OnInit {
   private routePosteId: string | null = null;
   private routePrestataireId: string | null = null;
   private routeFactureId: string | null = null;
+  private routeQueryDistrictId: string | null = null;
+  private routeQueryPosteId: string | null = null;
   private donneesInitialesChargees = false;
 
   // Facture sélectionnée pour affichage des bénéficiaires
@@ -277,6 +283,20 @@ export class SuiviEnregistrementComponent implements OnInit {
       this.srService.suiviNavContext = null;
       this.recalculerFiltres();
     }
+
+    // Les queryParams de l'URL priment sur la période par défaut afin de conserver
+    // le mois et l'année sélectionnés lors de la navigation entre districts, postes et factures.
+    this.lirePeriodeDepuisQueryParams(this.route.snapshot.queryParamMap);
+
+    this.route.queryParamMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(qParams => {
+        const modifie = this.lirePeriodeDepuisQueryParams(qParams);
+        if (modifie && this.donneesInitialesChargees) {
+          this.actualiserVues(true);
+        }
+      });
+
     this.route.paramMap
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(params => {
@@ -309,6 +329,47 @@ export class SuiviEnregistrementComponent implements OnInit {
     return new Intl.DateTimeFormat('fr-FR', { timeZone: 'Africa/Dakar' }).format(new Date());
   }
 
+  private lirePeriodeDepuisQueryParams(qParams: ParamMap): boolean {
+    let modifie = false;
+    const anneeParam = Number(qParams.get('annee'));
+    const moisParam = Number(qParams.get('mois'));
+    const tabParam = qParams.has('tab') ? Number(qParams.get('tab')) : NaN;
+
+    if (Number.isInteger(anneeParam) && anneeParam >= 2000 && anneeParam <= 2100 && anneeParam !== this.annee) {
+      this.annee = anneeParam;
+      modifie = true;
+    }
+    if (Number.isInteger(moisParam) && moisParam >= 1 && moisParam <= 12 && moisParam !== this.moisSuivi) {
+      this.moisSuivi = moisParam;
+      this.filtreMoisFacture = moisParam;
+      modifie = true;
+    }
+    if (Number.isInteger(tabParam) && tabParam >= 0 && tabParam <= 2) {
+      this.activeTab = tabParam;
+    }
+    this.routeQueryDistrictId = qParams.get('districtId');
+    this.routeQueryPosteId = qParams.get('posteId');
+    return modifie;
+  }
+
+  private queryParamsPeriode(extra?: Record<string, string | number | null | undefined>): Record<string, string | number> {
+    const params: Record<string, string | number> = {
+      mois: this.moisSuivi,
+      annee: this.annee
+    };
+    if (this.activeTab > 0) {
+      params['tab'] = this.activeTab;
+    }
+    if (extra) {
+      for (const [cle, val] of Object.entries(extra)) {
+        if (val !== null && val !== undefined && val !== '') {
+          params[cle] = val;
+        }
+      }
+    }
+    return params;
+  }
+
   chargerDonnees(showLoader = true): void {
     if (showLoader) this.loading = true;
     this.actualisationEnCours = true;
@@ -317,6 +378,10 @@ export class SuiviEnregistrementComponent implements OnInit {
         this.districts = res.districts;
         this.structures = res.structures;
         this.pharmacies = res.pharmacies;
+        if (this.districtSelectionne) {
+          const districtMaj = res.districts.find(d => d.id === this.districtSelectionne!.id);
+          if (districtMaj) this.districtSelectionne = districtMaj;
+        }
         this.derniereMiseAJour = new Date();
         this.dateSuiviDuJour = this.formaterDateDuJour();
         this.erreurChargement = false;
@@ -336,6 +401,12 @@ export class SuiviEnregistrementComponent implements OnInit {
 
   changerPeriode(): void {
     this.filtreMoisFacture = this.moisSuivi;
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { mois: this.moisSuivi, annee: this.annee },
+      queryParamsHandling: 'merge',
+      replaceUrl: true
+    });
     this.chargerDonnees();
     if (this.districtSelectionne) {
       this.chargerPostesDuDistrict(this.districtSelectionne.id);
@@ -380,12 +451,12 @@ export class SuiviEnregistrementComponent implements OnInit {
     if (this.routeDistrictId && this.routePosteId) {
       const did = this.routeDistrictId;
       const pid = this.routePosteId;
-      if (this.districtSelectionne?.id === did && this.posteSelectionne?.id === pid && this.vueMode === 'FACTURES') {
-        return;
-      }
       const district = this.districts.find(d => d.id === did);
       if (district) {
         this.districtSelectionne = district;
+      }
+      if (this.posteSelectionne?.id === pid && this.vueMode === 'FACTURES') {
+        return;
       }
       const posteExistant = this.postesDuDistrict.find(p => p.id === pid);
       if (posteExistant) {
@@ -462,6 +533,48 @@ export class SuiviEnregistrementComponent implements OnInit {
     this.rafraichirFacturesPrestataire(poste.id);
   }
 
+  private associerContexteFacture(etablissementId?: string, districtId?: string, typeStructure?: string): void {
+    const struct = etablissementId ? this.structures.find(s => s.id === etablissementId) : undefined;
+    const pharm = !struct && etablissementId ? this.pharmacies.find(p => p.id === etablissementId) : undefined;
+    if (!this.prestataireSelectionne) {
+      if (struct) this.prestataireSelectionne = struct;
+      else if (pharm) this.prestataireSelectionne = pharm;
+    }
+    const resolvedDistrictId = districtId || this.routeQueryDistrictId;
+    if (!this.districtSelectionne && resolvedDistrictId) {
+      const dist = this.districts.find(d => d.id === resolvedDistrictId);
+      if (dist) this.districtSelectionne = dist;
+    }
+    const resolvedPosteId = this.routeQueryPosteId || (typeStructure === 'PS' ? etablissementId : undefined);
+    if (!this.posteSelectionne && resolvedPosteId) {
+      const poste = this.postesDuDistrict.find(p => p.id === resolvedPosteId);
+      if (poste) {
+        this.posteSelectionne = poste;
+      } else if (struct) {
+        this.posteSelectionne = {
+          id: struct.id,
+          code: struct.code,
+          nom: struct.nom,
+          districtId: resolvedDistrictId || '',
+          districtNom: struct.districtNom,
+          type: struct.type,
+          actif: struct.actif,
+          saisieActive: struct.saisieActive,
+          saisieAujourdhui: false,
+          factureEnvoyeePeriode: struct.factureEnvoyeePeriode,
+          statutSuiviPeriode: struct.statutSuiviPeriode,
+          nombreFactures: struct.nombreFactures,
+          montantTotal: struct.montantTotal,
+          montantSencsu: 0,
+          nombreBeneficiaires: struct.nombreBeneficiaires,
+          statutsFactures: [],
+          dernierMoisSaisi: struct.dernierMoisSaisi,
+          regimesDisponibles: []
+        };
+      }
+    }
+  }
+
   private chargerFactureParRoute(factureId: string): void {
     this.chargementDetailFacture = true;
     this.vueMode = 'PATIENTS';
@@ -470,26 +583,19 @@ export class SuiviEnregistrementComponent implements OnInit {
       next: factures => {
         const found = factures.find(f => f.id === factureId);
         if (found) {
-          if (!this.prestataireSelectionne) {
-            const struct = this.structures.find(s => s.id === found.etablissementId);
-            const pharm = this.pharmacies.find(p => p.id === found.etablissementId);
-            if (struct) this.prestataireSelectionne = struct;
-            else if (pharm) this.prestataireSelectionne = pharm;
-          }
-          if (!this.districtSelectionne && found.districtId) {
-            const dist = this.districts.find(d => d.id === found.districtId);
-            if (dist) this.districtSelectionne = dist;
-          }
+          this.associerContexteFacture(found.etablissementId, found.districtId, found.typeStructure);
           this.chargerDetailFacture(found);
         } else {
           this.srService.getFactureStructure(factureId).subscribe({
             next: fs => {
+              const struct = this.structures.find(s => s.id === fs.structureSanitaireId);
+              this.associerContexteFacture(fs.structureSanitaireId, this.routeQueryDistrictId || undefined, struct?.type);
               const resume: FactureAssigneeResume = {
                 id: fs.id,
                 numero: fs.numero || factureId,
                 typeEtablissement: 'STRUCTURE',
                 etablissementId: fs.structureSanitaireId,
-                etablissementNom: this.structures.find(s => s.id === fs.structureSanitaireId)?.nom || 'Structure',
+                etablissementNom: struct?.nom || 'Structure',
                 regime: fs.regime,
                 mois: fs.mois,
                 annee: fs.annee,
@@ -503,7 +609,9 @@ export class SuiviEnregistrementComponent implements OnInit {
             },
             error: () => {
               this.chargementDetailFacture = false;
-              this.router.navigate(['/dashboard/espace-region/enregistrement-prestataires']);
+              this.router.navigate(['/dashboard/espace-region/enregistrement-prestataires'], {
+                queryParams: this.queryParamsPeriode()
+              });
             }
           });
         }
@@ -523,13 +631,27 @@ export class SuiviEnregistrementComponent implements OnInit {
     this.factureSelectionnee = null;
     this.searchFacture = '';
     this.filtreRegime = '';
-    this.router.navigate(['/dashboard/espace-region/enregistrement-prestataires/prestataire', p.id]);
+    this.router.navigate(['/dashboard/espace-region/enregistrement-prestataires/prestataire', p.id], {
+      queryParams: this.queryParamsPeriode()
+    });
   }
 
   chargerPostesDuDistrict(districtId: string): void {
-    this.srService.getPostesPolarises(districtId, this.annee, this.moisSuivi).subscribe(list => {
-      this.postesDuDistrict = list;
-      this.recalculerPostes();
+    const requete = ++this.requetePostesDistrict;
+    this.chargementPostes = true;
+    this.erreurPostes = false;
+    this.srService.getPostesPolarises(districtId, this.annee, this.moisSuivi).subscribe({
+      next: list => {
+        if (requete !== this.requetePostesDistrict) return;
+        this.postesDuDistrict = list;
+        this.chargementPostes = false;
+        this.recalculerPostes();
+      },
+      error: () => {
+        if (requete !== this.requetePostesDistrict) return;
+        this.chargementPostes = false;
+        this.erreurPostes = true;
+      }
     });
   }
 
@@ -541,25 +663,33 @@ export class SuiviEnregistrementComponent implements OnInit {
     this.filtreRegime = '';
     const districtId = this.districtSelectionne?.id || this.routeDistrictId;
     if (districtId) {
-      this.router.navigate(['/dashboard/espace-region/enregistrement-prestataires/district', districtId, 'poste', poste.id]);
+      this.router.navigate(['/dashboard/espace-region/enregistrement-prestataires/district', districtId, 'poste', poste.id], {
+        queryParams: this.queryParamsPeriode()
+      });
     }
   }
 
   fermerVuePostes(): void {
     this.districtSelectionne = null;
     this.postesDuDistrict = [];
-    this.router.navigate(['/dashboard/espace-region/enregistrement-prestataires']);
+    this.router.navigate(['/dashboard/espace-region/enregistrement-prestataires'], {
+      queryParams: this.queryParamsPeriode()
+    });
   }
 
   retourAuxPostes(): void {
     this.posteSelectionne = null;
     this.prestataireSelectionne = null;
     this.factureSelectionnee = null;
-    const districtId = this.districtSelectionne?.id || this.routeDistrictId;
+    const districtId = this.districtSelectionne?.id || this.routeDistrictId || this.routeQueryDistrictId;
     if (districtId) {
-      this.router.navigate(['/dashboard/espace-region/enregistrement-prestataires/district', districtId]);
+      this.router.navigate(['/dashboard/espace-region/enregistrement-prestataires/district', districtId], {
+        queryParams: this.queryParamsPeriode()
+      });
     } else {
-      this.router.navigate(['/dashboard/espace-region/enregistrement-prestataires']);
+      this.router.navigate(['/dashboard/espace-region/enregistrement-prestataires'], {
+        queryParams: this.queryParamsPeriode()
+      });
     }
   }
 
@@ -569,7 +699,9 @@ export class SuiviEnregistrementComponent implements OnInit {
     } else {
       this.prestataireSelectionne = null;
       this.factureSelectionnee = null;
-      this.router.navigate(['/dashboard/espace-region/enregistrement-prestataires']);
+      this.router.navigate(['/dashboard/espace-region/enregistrement-prestataires'], {
+        queryParams: this.queryParamsPeriode()
+      });
     }
   }
 
@@ -716,6 +848,7 @@ export class SuiviEnregistrementComponent implements OnInit {
       }
       return true;
     });
+    this.montantTotalFacturesFiltrees = this.facturesFiltrees.reduce((sum, f) => sum + (f.montantTotal || 0), 0);
   }
 
   ouvrirDistrict(district: DistrictEnregistrementRow): void {
@@ -725,7 +858,9 @@ export class SuiviEnregistrementComponent implements OnInit {
     this.searchPoste = '';
     this.filtreStatutSuivi = '';
     this.inclurePostesSansSaisie = false;
-    this.router.navigate(['/dashboard/espace-region/enregistrement-prestataires/district', district.id]);
+    this.router.navigate(['/dashboard/espace-region/enregistrement-prestataires/district', district.id], {
+      queryParams: this.queryParamsPeriode()
+    });
   }
 
   compterStatut(lignes: Array<{ statutSuiviPeriode: string; actif?: boolean }>, statut: string): number {
@@ -758,7 +893,12 @@ export class SuiviEnregistrementComponent implements OnInit {
 
   ouvrirDetailFacture(f: FactureAssigneeResume): void {
     this.chargerDetailFacture(f);
-    this.router.navigate(['/dashboard/espace-region/enregistrement-prestataires/facture', f.id]);
+    this.router.navigate(['/dashboard/espace-region/enregistrement-prestataires/facture', f.id], {
+      queryParams: this.queryParamsPeriode({
+        districtId: this.districtSelectionne?.id || this.routeDistrictId || this.routeQueryDistrictId,
+        posteId: this.posteSelectionne?.id || this.routePosteId || this.routeQueryPosteId
+      })
+    });
   }
 
   private chargerDetailFacture(f: FactureAssigneeResume): void {
@@ -803,16 +943,17 @@ export class SuiviEnregistrementComponent implements OnInit {
     this.chargementDetailFacture = false;
     this.factureSelectionnee = null;
     this.patientSelectionne = null;
-    const districtId = this.districtSelectionne?.id || this.routeDistrictId;
-    const posteId = this.posteSelectionne?.id || this.routePosteId;
+    const districtId = this.districtSelectionne?.id || this.routeDistrictId || this.routeQueryDistrictId;
+    const posteId = this.posteSelectionne?.id || this.routePosteId || this.routeQueryPosteId;
+    const queryParams = this.queryParamsPeriode();
     if (districtId && posteId) {
-      this.router.navigate(['/dashboard/espace-region/enregistrement-prestataires/district', districtId, 'poste', posteId]);
+      this.router.navigate(['/dashboard/espace-region/enregistrement-prestataires/district', districtId, 'poste', posteId], { queryParams });
     } else if (this.prestataireSelectionne) {
-      this.router.navigate(['/dashboard/espace-region/enregistrement-prestataires/prestataire', this.prestataireSelectionne.id]);
+      this.router.navigate(['/dashboard/espace-region/enregistrement-prestataires/prestataire', this.prestataireSelectionne.id], { queryParams });
     } else if (districtId) {
-      this.router.navigate(['/dashboard/espace-region/enregistrement-prestataires/district', districtId]);
+      this.router.navigate(['/dashboard/espace-region/enregistrement-prestataires/district', districtId], { queryParams });
     } else {
-      this.router.navigate(['/dashboard/espace-region/enregistrement-prestataires']);
+      this.router.navigate(['/dashboard/espace-region/enregistrement-prestataires'], { queryParams });
     }
   }
 
@@ -831,7 +972,12 @@ export class SuiviEnregistrementComponent implements OnInit {
       factureSelectionnee: this.factureSelectionnee,
       patientsDeLaFacture: this.patientsDeLaFacture
     };
-    this.router.navigate(['/dashboard/espace-region/enregistrement-prestataires/patient', patient.id]);
+    this.router.navigate(['/dashboard/espace-region/enregistrement-prestataires/patient', patient.id], {
+      queryParams: this.queryParamsPeriode({
+        districtId: this.districtSelectionne?.id || this.routeDistrictId || this.routeQueryDistrictId,
+        posteId: this.posteSelectionne?.id || this.routePosteId || this.routeQueryPosteId
+      })
+    });
   }
 
   /** @deprecated — redirige vers ouvrirDetailPatient */

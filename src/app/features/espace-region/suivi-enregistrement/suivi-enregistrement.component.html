@@ -327,6 +327,16 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+        <label class="flex items-center gap-2 rounded-lg border border-border bg-field-bg px-2.5 py-1.5 text-xs font-semibold text-text-muted">
+          <mat-icon class="!h-4 !w-4 !text-base text-emerald-700">calendar_month</mat-icon>
+          Période
+          <select [(ngModel)]="moisSuivi" (ngModelChange)="changerPeriode()" aria-label="Mois suivi du district" class="min-w-24 bg-transparent font-bold text-slate-800 outline-none cursor-pointer">
+            <option *ngFor="let nomMois of moisDisponibles; let index = index" [ngValue]="index + 1">{{ nomMois }}</option>
+          </select>
+          <select [(ngModel)]="annee" (ngModelChange)="changerPeriode()" aria-label="Année suivie du district" class="bg-transparent font-bold text-slate-800 outline-none cursor-pointer">
+            <option *ngFor="let anneeDisponible of anneesDisponibles" [ngValue]="anneeDisponible">{{ anneeDisponible }}</option>
+          </select>
+        </label>
         <label class="inline-flex min-h-9 items-center gap-2 rounded-lg border border-border bg-field-bg px-2.5 py-1.5 text-xs font-semibold text-text-muted cursor-pointer">
           <input type="checkbox" [(ngModel)]="inclurePostesSansSaisie" (ngModelChange)="onFiltreChange()" class="accent-emerald-700">
           Inclure les postes sans saisie
@@ -435,10 +445,23 @@
                   </span>
                 </td>
               </tr>
-              <tr *ngIf="postesPolarisesFiltres.length === 0">
+              <tr *ngIf="chargementPostes">
+                <td colspan="4" class="py-10 text-center text-xs text-slate-500">
+                  <span class="inline-flex items-center gap-2">
+                    <mat-icon class="!h-4 !w-4 !text-base animate-spin text-emerald-700">sync</mat-icon>
+                    Chargement des postes polarisés pour {{ moisDisponibles[moisSuivi - 1] }} {{ annee }}…
+                  </span>
+                </td>
+              </tr>
+              <tr *ngIf="!chargementPostes && erreurPostes">
+                <td colspan="4" class="py-10 text-center text-xs text-rose-700">
+                  Impossible de charger les postes polarisés pour cette période.
+                </td>
+              </tr>
+              <tr *ngIf="!chargementPostes && !erreurPostes && postesPolarisesFiltres.length === 0">
                 <td colspan="4" class="py-10 text-center">
                   <mat-icon class="!h-8 !w-8 !text-3xl text-emerald-600">task_alt</mat-icon>
-                  <p class="mt-2 text-sm font-semibold text-slate-800">Aucune facture de poste pour ces critères</p>
+                  <p class="mt-2 text-sm font-semibold text-slate-800">Aucune facture de poste pour {{ moisDisponibles[moisSuivi - 1] }} {{ annee }}</p>
                   <p class="mt-1 text-xs text-slate-500">Activez « Inclure les postes sans saisie » ou modifiez les filtres.</p>
                 </td>
               </tr>
@@ -476,7 +499,7 @@
           </span>
         </div>
         <p class="text-xs text-slate-500 mt-1">
-          Année <strong>{{ annee }}</strong> · Factures émises : <strong class="text-slate-700">{{ facturesDuPrestataire.length }}</strong> · Total facturé : <strong class="text-slate-900 font-mono">{{ formatMontant(prestataireSelectionne.montantTotal) }}</strong>
+          <strong>{{ filtreMoisFacture ? getMoisLibelle(filtreMoisFacture) + ' ' + annee : 'Année ' + annee }}</strong> · Factures affichées : <strong class="text-slate-700">{{ facturesFiltrees.length }}</strong> · Total facturé : <strong class="text-slate-900 font-mono">{{ formatMontant(montantTotalFacturesFiltrees) }}</strong>
         </p>
       </div>
 

@@ -121,10 +121,21 @@ export class PatientDetailSuiviComponent implements OnInit {
   }
 
   retourAuxPatients(): void {
+    const qp = this.route.snapshot.queryParamMap;
+    const mois = Number(qp.get('mois')) || this.facture?.mois || 0;
+    const annee = Number(qp.get('annee')) || this.facture?.annee || 0;
+    const queryParams: Record<string, string | number> = {};
+    if (mois >= 1 && mois <= 12) queryParams['mois'] = mois;
+    if (annee >= 2000) queryParams['annee'] = annee;
+    ['tab', 'districtId', 'posteId'].forEach(key => {
+      const val = qp.get(key);
+      if (val) queryParams[key] = val;
+    });
+
     if (this.facture?.id) {
-      this.router.navigate(['/dashboard/espace-region/enregistrement-prestataires/facture', this.facture.id]);
+      this.router.navigate(['/dashboard/espace-region/enregistrement-prestataires/facture', this.facture.id], { queryParams });
     } else {
-      this.router.navigate(['/dashboard/espace-region/enregistrement-prestataires']);
+      this.router.navigate(['/dashboard/espace-region/enregistrement-prestataires'], { queryParams });
     }
   }
 
