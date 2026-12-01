@@ -880,10 +880,11 @@ export class SrGestionService {
       structures: this.structureService.getStructures().pipe(catchError(() => of([]))),
       districts: this.districtService.getDistricts().pipe(catchError(() => of([]))),
       saisies: this.getSaisiesPourSuivi(annee, mois).pipe(catchError(() => of([]))),
+      factures: this.getToutesFacturesResumes(true, true).pipe(catchError(() => of([]))),
       saisiesAujourdhui: this.getSaisiesPourSuivi(new Date().getFullYear(), undefined, undefined, this.dateLocaleDuJour())
         .pipe(catchError(() => of([])))
     }).pipe(
-      map(({ structures, districts, saisies, saisiesAujourdhui }) => {
+      map(({ structures, districts, saisies, factures, saisiesAujourdhui }) => {
         const district = districts.find(d => d.id === districtId);
         const districtNom = district?.nom || 'District Sanitaire';
 
@@ -901,17 +902,41 @@ export class SrGestionService {
         // postes fictifs : leurs IDs ne peuvent correspondre à aucune facture backend.
         const definitions = postesSanitaires;
 
+        // Utiliser les résumés des factures réelles en plus du flux de suivi des
+        // saisies (qui inclut les brouillons). Cela garde les factures soumises
+        // visibles pour les périodes historiques même si le résumé de suivi est incomplet.
+        const saisiesParId = new Map<string, FactureSaisieSuivi>();
+        for (const f of (factures || [])) {
+          if (f.typeEtablissement !== 'STRUCTURE' || f.annee !== annee || (mois && Number(f.mois) !== Number(mois))) continue;
+          saisiesParId.set(f.id, {
+            factureId: f.id,
+            numero: f.numero,
+            structureSanitaireId: f.etablissementId,
+            mois: f.mois,
+            annee: f.annee,
+            regime: f.regime,
+            statut: f.statut,
+            nombreBeneficiaires: f.nombreBeneficiaires,
+            montantTotal: f.montantTotal,
+            montantSencsu: f.montantSencsu,
+            derniereSaisie: f.derniereSaisie
+          });
+        }
+        for (const f of (saisies || [])) {
+          if (f.annee === annee && (!mois || Number(f.mois) === Number(mois))) {
+            saisiesParId.set(f.factureId, f);
+          }
+        }
+
         // Indexation O(1) des saisies par structure
         const saisiesParStructure = new Map<string, FactureSaisieSuivi[]>();
-        for (const f of (saisies || [])) {
-          if (f.annee === annee && (!mois || f.mois === mois)) {
-            let list = saisiesParStructure.get(f.structureSanitaireId);
-            if (!list) {
-              list = [];
-              saisiesParStructure.set(f.structureSanitaireId, list);
-            }
-            list.push(f);
+        for (const f of saisiesParId.values()) {
+          let list = saisiesParStructure.get(f.structureSanitaireId);
+          if (!list) {
+            list = [];
+            saisiesParStructure.set(f.structureSanitaireId, list);
           }
+          list.push(f);
         }
         const setSaisiesAujourdhui = new Set<string>((saisiesAujourdhui || []).map(f => f.structureSanitaireId));
 
