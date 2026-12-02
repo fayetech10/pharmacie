@@ -1919,8 +1919,7 @@ button, a { transition: color var(--transition), background-color var(--transiti
 
 /* Réduction du padding top des pages espace */
 .espace-page-wrapper {
-  max-width: 1200px;
-  margin: 0 auto;
+  width: 100%;
 }
 
 /* État vide générique dashboard */

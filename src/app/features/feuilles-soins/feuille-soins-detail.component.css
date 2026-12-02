@@ -8,7 +8,7 @@
 }
 
 /* ---- Barre d'actions + carte d'édition (design system CSU) ---- */
-.fds-page { padding: var(--sp-6, 24px); max-width: 980px; margin: 0 auto; }
+.fds-page { max-width: 980px; }
 
 .fds-actions {
   display: flex;
@@ -93,7 +93,6 @@
 }
 
 @media (max-width: 768px) {
-  .fds-page { padding: var(--sp-4, 16px); }
   .fds-pec-date, .fds-pec-montant, .fds-pec-desig { flex: 1 1 100%; width: 100%; min-width: 0; }
 }
 
