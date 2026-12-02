@@ -8,9 +8,14 @@ import { ARRIERE_PLAN, SKIP_LOADING } from '../interceptors/loading.interceptor'
 /**
  * Durée pendant laquelle une réponse est resservie telle quelle, SANS requête : passer d'un
  * écran à l'autre puis revenir n'interroge pas le serveur à chaque fois. Au-delà, la donnée
- * en cache s'affiche quand même tout de suite et se rafraîchit en silence.
+ * en cache s'affiche quand même tout de suite et se rafraîchit en silence, jusqu'à
+ * `EXPIRATION_CACHE_MS`.
  */
 const FRAICHEUR_MS = 60_000;
+/** Durée de vie maximale d'une entrée en cache GET standard (15 min) avant purge forcée. */
+const EXPIRATION_CACHE_MS = 15 * 60 * 1000;
+/** Durée de vie maximale d'une entrée `cacheFirst` (30 min) pour éviter tout cache infini. */
+const EXPIRATION_CACHE_FIRST_MS = 30 * 60 * 1000;
 
 interface EntreeCache {
   donnees: unknown;
@@ -57,21 +62,27 @@ export class ApiService {
    *   leur propre indicateur de chargement) — voir `ARRIERE_PLAN`.
    */
   get<T>(path: string, opts?: { skipLoading?: boolean; cacheFirst?: boolean; arrierePlan?: boolean; fresh?: boolean; params?: any }): Observable<T> {
+    this.purgerCacheExpire();
     let url = `${this.baseUrl}${path}`;
     if (opts?.params) {
       url += (url.includes('?') ? '&' : '?') + opts.params.toString();
     }
-    const entree = opts?.fresh ? undefined : this.cache.get(url);
+    const maxAge = opts?.cacheFirst ? EXPIRATION_CACHE_FIRST_MS : EXPIRATION_CACHE_MS;
+    let entree = opts?.fresh ? undefined : this.cache.get(url);
+    if (entree && Date.now() - entree.recueLe >= maxAge) {
+      this.cache.delete(url);
+      entree = undefined;
+    }
     const hasCache = entree !== undefined;
 
-    // Cache-first : on renvoie le cache tel quel, aucune requête de revalidation.
+    // Cache-first : on renvoie le cache tel quel tant qu'il n'a pas expiré.
     if (hasCache && opts?.cacheFirst) {
-      return of(entree.donnees as T);
+      return of(entree!.donnees as T);
     }
 
     // Donnée récente : resservie sans requête. Émission asynchrone, comme plus bas.
-    if (hasCache && Date.now() - entree.recueLe < FRAICHEUR_MS) {
-      return of(entree.donnees as T).pipe(observeOn(asapScheduler));
+    if (hasCache && Date.now() - entree!.recueLe < FRAICHEUR_MS) {
+      return of(entree!.donnees as T).pipe(observeOn(asapScheduler));
     }
 
     const fresh$ = this.fetch<T>(url, hasCache, opts?.skipLoading === true, opts?.arrierePlan === true);
@@ -80,11 +91,18 @@ export class ApiService {
       return fresh$;
     }
 
-    const cached = entree.donnees as T;
+    const cached = entree!.donnees as T;
     return concat(
       of(cached),
-      // Échec de la revalidation : on conserve la donnée en cache (aucune erreur visible).
-      fresh$.pipe(catchError(() => EMPTY))
+      // Échec réseau ou serveur temporaire : on conserve le cache encore valide ;
+      // en revanche une erreur d'authentification (401/403) purge le cache et remonte.
+      fresh$.pipe(catchError(err => {
+        if (err?.status === 401 || err?.status === 403) {
+          this.cache.delete(url);
+          throw err;
+        }
+        return EMPTY;
+      }))
     ).pipe(
       // Émissions asynchrones (micro-tâche) : la donnée en cache arrive après le cycle
       // de rendu initial, donc les @ViewChild (paginator, tri…) sont déjà disponibles.
@@ -92,6 +110,16 @@ export class ApiService {
       // On ne ré-émet la version fraîche que si elle diffère réellement du cache.
       distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b))
     );
+  }
+
+  /** Supprime toutes les entrées dont la durée de vie maximale est dépassée. */
+  purgerCacheExpire(): void {
+    const maintenant = Date.now();
+    for (const [key, entry] of this.cache.entries()) {
+      if (maintenant - entry.recueLe >= EXPIRATION_CACHE_FIRST_MS) {
+        this.cache.delete(key);
+      }
+    }
   }
 
   /** Requête réseau réelle, avec mutualisation des appels concurrents (in-flight). */

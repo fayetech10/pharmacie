@@ -95,6 +95,9 @@ export class FactureStructureDetailComponent implements OnInit {
       },
       error: err => {
         this.loading = false;
+        if (err?.status === 401 || (err?.status === 403 && this.auth.isSessionExpired())) {
+          return;
+        }
         this.loadError = err?.status === 0
           ? 'Impossible de joindre le serveur. Vérifiez votre connexion puis réessayez.'
           : err?.error?.message || 'Le chargement de la facture a échoué. Réessayez.';

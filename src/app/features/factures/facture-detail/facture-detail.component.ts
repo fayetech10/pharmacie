@@ -389,6 +389,9 @@ export class FactureDetailComponent implements OnInit {
   }
 
   private showError(err: any) {
+    if (err?.status === 401 || (err?.status === 403 && this.authService.isSessionExpired())) {
+      return;
+    }
     this.snackBar.open('Erreur: ' + (err.error?.message || err.message), 'Fermer', { duration: 5000 });
   }
 

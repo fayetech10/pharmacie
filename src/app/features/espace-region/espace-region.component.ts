@@ -18,6 +18,9 @@ export class EspaceRegionComponent implements OnInit {
   private readonly statutsNotifiablesStructures = statutsStructure([
     'ENVOYEE', 'A_TRAITER', 'VALIDEE_NC', 'REJETEE_NC'
   ]);
+  private readonly statutsNotifiablesPharmacies = [
+    'ENVOYEE', 'A_TRAITER', 'VALIDEE_NC', 'REJETEE_NC'
+  ];
   private readonly anciennesRoutes = [
     'tableau-de-bord',
     'enregistrement-prestataires',
@@ -60,15 +63,24 @@ export class EspaceRegionComponent implements OnInit {
         });
       });
 
+    this.marquerVueSelonUrl(this.router.url);
+
     this.router.events
       .pipe(
         filter((event): event is NavigationEnd => event instanceof NavigationEnd),
         takeUntilDestroyed(this.destroyRef)
       )
       .subscribe(event => {
-        if (event.urlAfterRedirects.split('?')[0].endsWith('/factures-structures')) {
-          this.factureCount.markSeen(this.statutsNotifiablesStructures);
-        }
+        this.marquerVueSelonUrl(event.urlAfterRedirects);
       });
+  }
+
+  private marquerVueSelonUrl(url: string): void {
+    const path = url.split('?')[0];
+    if (path.endsWith('/factures-structures')) {
+      this.factureCount.markSeen(this.statutsNotifiablesStructures);
+    } else if (path.endsWith('/factures-pharmacies')) {
+      this.factureCount.markSeen(this.statutsNotifiablesPharmacies);
+    }
   }
 }

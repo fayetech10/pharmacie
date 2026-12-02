@@ -59,6 +59,12 @@
           <h2>Se connecter</h2>
         </div>
 
+        <!-- Session ou cache expiré : redirection automatique vers la connexion -->
+        <div class="offline-banner" *ngIf="sessionExpireeMessage" role="status">
+          <mat-icon>schedule</mat-icon>
+          <span>{{ sessionExpireeMessage }}</span>
+        </div>
+
         <!-- Sans réseau : la connexion hors ligne prend le relais (compte déjà utilisé sur cet appareil) -->
         <div class="offline-banner" *ngIf="!reseau.enLigne" role="status">
           <mat-icon>cloud_off</mat-icon>

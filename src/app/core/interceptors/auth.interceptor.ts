@@ -2,8 +2,13 @@ import { HttpInterceptorFn, HttpErrorResponse, HttpResponse } from '@angular/com
 import { inject } from '@angular/core';
 import { AuthService } from '../services/auth.service';
 import { ReseauService } from '../hors-ligne/reseau.service';
+import { ARRIERE_PLAN } from './loading.interceptor';
 import { catchError, tap } from 'rxjs/operators';
 import { throwError } from 'rxjs';
+
+function estRequetePublique(url: string): boolean {
+  return url.includes('/auth/login') || url.includes('/api/health');
+}
 
 /**
  * Reconnaît le refus émis par le filtre JWT côté serveur quand le compte utilise encore
@@ -20,6 +25,18 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const reseau = inject(ReseauService);
   const token = authService.getToken();
 
+  // Session absente ou expirée sur une route protégée (hors mode hors-ligne) : on purge
+  // le cache et on redirige tout de suite vers la connexion au lieu de laisser le serveur
+  // répondre 403 et afficher un faux message « facture introuvable / non disponible ».
+  if (!token && !estRequetePublique(req.url) && !authService.estSessionHorsLigne()) {
+    authService.expirerSessionEtRediriger('session-expiree');
+    return throwError(() => new HttpErrorResponse({
+      status: 401,
+      statusText: 'Session expirée',
+      url: req.url
+    }));
+  }
+
   let modifiedReq = req;
   if (token) {
     modifiedReq = req.clone({
@@ -30,7 +47,12 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   return next(modifiedReq).pipe(
     // État du réseau tenu à jour par les requêtes elles-mêmes (cf. ReseauService).
     tap(evenement => {
-      if (evenement instanceof HttpResponse) reseau.signalerReponse();
+      if (evenement instanceof HttpResponse) {
+        reseau.signalerReponse();
+        if (token && !req.context.get(ARRIERE_PLAN)) {
+          authService.enregistrerActivite();
+        }
+      }
     }),
     catchError((error: HttpErrorResponse) => {
       if (error.status === 0) {
@@ -48,18 +70,12 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         return throwError(() => error);
       }
 
-      // 401 = session invalide → déconnexion.
-      // 403 = refus d'accès : ne déconnecter que si le token est absent/expiré.
-      //   Un « accès refusé » métier (ex: endpoint réservé à un autre rôle) ne doit
-      //   pas détruire une session encore valide et renvoyer à la page de connexion.
-      if (error.status === 401 || (error.status === 403 && authService.isSessionExpired())) {
-        authService.logout();
+      // 401 = session invalide → purge du cache + redirection vers la connexion.
+      // 403 = refus d'accès : déconnecter si le token est absent/expiré ou provisoire.
+      if (error.status === 401 || (error.status === 403 && (!token || authService.isSessionExpired()))) {
+        authService.expirerSessionEtRediriger('session-expiree');
       } else if (error.status === 403 && motDePasseProvisoire(error)) {
-        // Compte dont le mot de passe n'a pas encore été choisi : le serveur refuse tout
-        // sauf la régularisation, donc insister est inutile. On renvoie à la connexion,
-        // qui impose le changement. Sans ça l'utilisateur reste sur un écran qui échoue
-        // requête après requête, avec un message perdu dans la console.
-        authService.logout();
+        authService.expirerSessionEtRediriger('session-expiree');
       }
       return throwError(() => error);
     })

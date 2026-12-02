@@ -1,7 +1,7 @@
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { ConfirmService } from '../../../core/services/confirm.service';
 import { MatCardModule } from '@angular/material/card';
@@ -34,6 +34,7 @@ export class LoginComponent {
   hidePassword = true;
   isLoading = false;
   errorMessage = '';
+  sessionExpireeMessage = '';
   year = new Date().getFullYear();
   emailFocused = false;
   passwordFocused = false;
@@ -42,6 +43,7 @@ export class LoginComponent {
     private fb: FormBuilder,
     private authService: AuthService,
     private confirm: ConfirmService,
+    private route: ActivatedRoute,
     private router: Router,
     public reseau: ReseauService
   ) {
@@ -51,6 +53,12 @@ export class LoginComponent {
       email: ['', Validators.required],
       password: ['', Validators.required]
     });
+    const raison = this.route.snapshot.queryParamMap.get('raison');
+    if (raison === 'inactivite') {
+      this.sessionExpireeMessage = 'Votre session et le cache ont expiré après une période d’inactivité. Veuillez vous reconnecter.';
+    } else if (raison === 'session-expiree') {
+      this.sessionExpireeMessage = 'Votre session a expiré. Veuillez vous reconnecter pour continuer.';
+    }
   }
 
   onSubmit() {

@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
-import { BehaviorSubject, forkJoin, Subject } from 'rxjs';
+import { BehaviorSubject, catchError, forkJoin, of, Subject } from 'rxjs';
+import { ApiService } from './api.service';
 import { FactureService } from './facture.service';
 import { StructureService } from './structure.service';
 import { AuthService } from './auth.service';
@@ -68,8 +69,11 @@ export class FactureCountService {
   private knownStructureIds = new Set<string>();
   private newStructureIds = new Set<string>();
   private knownStructureIdsInitialized = false;
+  /** Vrai une fois la synchronisation initiale avec le serveur effectuée pour l'utilisateur courant. */
+  private serverSynced = false;
 
   constructor(
+    private api: ApiService,
     private factureService: FactureService,
     private structureService: StructureService,
     private auth: AuthService
@@ -102,9 +106,14 @@ export class FactureCountService {
 
     forkJoin({
       pharmacieFactures: this.factureService.getStatuts(),
-      structureFactures: this.structureService.getFacturesStatuts()
+      structureFactures: this.structureService.getFacturesStatuts(),
+      vuesServeur: this.api.get<Record<string, string[]>>('/factures-vues', {
+        skipLoading: true,
+        arrierePlan: true,
+        fresh: !this.serverSynced
+      }).pipe(catchError(() => of(null)))
     }).subscribe({
-      next: ({ pharmacieFactures, structureFactures }) => {
+      next: ({ pharmacieFactures, structureFactures, vuesServeur }) => {
         const current: Record<string, string[]> = {};
         const ajouter = (cle: string, id: unknown) => (current[cle] = current[cle] || []).push(String(id));
         for (const f of pharmacieFactures) ajouter(String(f.statut), f.id);
@@ -112,6 +121,15 @@ export class FactureCountService {
         for (const f of structureFactures) ajouter(PREFIXE_STRUCTURE + String(f.statut), f.id);
         const structuresTransmises = structureFactures.filter(f => String(f.statut) !== 'BROUILLON');
         this.actualiserNouvellesFacturesStructures(new Set(structuresTransmises.map(f => String(f.id))));
+
+        if (vuesServeur) {
+          const aSynchroniser = this.fusionnerVuesServeur(vuesServeur, current);
+          this.serverSynced = true;
+          if (Object.keys(aSynchroniser).length > 0) {
+            this.envoyerVuesServeur(aSynchroniser);
+          }
+        }
+
         this.currentIds = current;
         this.loaded = true;
         this.pruneSeen(current);
@@ -120,7 +138,10 @@ export class FactureCountService {
         if (this.pendingSeen.size > 0) {
           const statuts = [...this.pendingSeen];
           this.pendingSeen.clear();
-          this.appliquerVu(statuts);
+          const nouvelles = this.appliquerVu(statuts);
+          if (Object.keys(nouvelles).length > 0) {
+            this.envoyerVuesServeur(nouvelles);
+          }
         }
         this.emitUnseen();
         this.finishLoading();
@@ -151,7 +172,9 @@ export class FactureCountService {
       for (const s of statuses) this.pendingSeen.add(s);
       return;
     }
-    if (this.appliquerVu(statuses)) {
+    const nouvelles = this.appliquerVu(statuses);
+    if (Object.keys(nouvelles).length > 0) {
+      this.envoyerVuesServeur(nouvelles);
       this.emitUnseen();
     }
   }
@@ -192,18 +215,63 @@ export class FactureCountService {
     }
   }
 
-  /** Ajoute aux « vues » les factures présentes dans ces statuts. Retourne true si modifié. */
-  private appliquerVu(statuses: string[]): boolean {
+  /** Ajoute aux « vues » les factures présentes dans ces statuts. Retourne les ajouts par statut. */
+  private appliquerVu(statuses: string[]): Record<string, string[]> {
+    const ajoutees: Record<string, string[]> = {};
     let changed = false;
     for (const s of statuses) {
       const ids = this.currentIds[s] || [];
       const seen = this.seenIds[s] = this.seenIds[s] || new Set<string>();
       for (const id of ids) {
-        if (!seen.has(id)) { seen.add(id); changed = true; }
+        if (!seen.has(id)) {
+          seen.add(id);
+          (ajoutees[s] = ajoutees[s] || []).push(id);
+          changed = true;
+        }
       }
     }
     if (changed) this.persistSeen();
-    return changed;
+    return ajoutees;
+  }
+
+  /**
+   * Fusionne les factures vues enregistrées côté serveur avec celles présentes localement.
+   * Retourne les vues locales encore actives qui manquent sur le serveur pour les y pousser.
+   */
+  private fusionnerVuesServeur(
+    vuesServeur: Record<string, string[]>,
+    current: Record<string, string[]>
+  ): Record<string, string[]> {
+    let localChanged = false;
+    for (const statut of Object.keys(vuesServeur)) {
+      const idsServeur = vuesServeur[statut] || [];
+      const seen = this.seenIds[statut] = this.seenIds[statut] || new Set<string>();
+      for (const id of idsServeur) {
+        if (!seen.has(id)) {
+          seen.add(id);
+          localChanged = true;
+        }
+      }
+    }
+    if (localChanged) this.persistSeen();
+
+    const aSynchroniser: Record<string, string[]> = {};
+    for (const statut of Object.keys(this.seenIds)) {
+      const present = new Set(current[statut] || []);
+      const serveurSet = new Set(vuesServeur[statut] || []);
+      for (const id of this.seenIds[statut]) {
+        if (present.has(id) && !serveurSet.has(id)) {
+          (aSynchroniser[statut] = aSynchroniser[statut] || []).push(id);
+        }
+      }
+    }
+    return aSynchroniser;
+  }
+
+  private envoyerVuesServeur(vues: Record<string, string[]>): void {
+    this.api.post<void>('/factures-vues', vues, { silencieux: true })
+      .pipe(catchError(() => of(void 0)))
+      .subscribe();
   }
 
   /** Recalcule et émet le nombre de factures NON vues par statut. */
@@ -287,6 +355,7 @@ export class FactureCountService {
       this.loadSeenForCurrentUser();
       this.currentIds = {};
       this.loaded = false;
+      this.serverSynced = false;
       this.pendingSeen.clear();
       this.loadNewStructureStateForCurrentUser();
     }

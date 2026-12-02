@@ -675,8 +675,12 @@ export class FacturesStructuresComponent implements OnInit {
         this.appliquerFactureActive(maj, m);
         this.loading = false;
       },
-      error: () => {
+      error: (err) => {
         if (this.moisSelectionne?.factureId !== factureId) return;
+        if (err?.status === 401 || (err?.status === 403 && this.auth.isSessionExpired())) {
+          this.loading = false;
+          return;
+        }
         if (locale) {
           this.loading = false;
           return;
@@ -693,9 +697,12 @@ export class FacturesStructuresComponent implements OnInit {
             this.appliquerFactureActive(facResume, m);
             this.loading = false;
           },
-          error: () => {
+          error: (fallbackErr) => {
             if (this.moisSelectionne?.factureId !== factureId) return;
             this.loading = false;
+            if (fallbackErr?.status === 401 || (fallbackErr?.status === 403 && this.auth.isSessionExpired())) {
+              return;
+            }
             this.snackBar.open('Impossible de charger la facture depuis le backend.', 'Fermer', { duration: 4000 });
           }
         });
