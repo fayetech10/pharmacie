@@ -36,22 +36,37 @@
 
     <nav class="sidebar-nav" aria-label="Navigation principale">
       <ng-container *ngFor="let group of topNavGroups">
-        <div class="nav-group-header" *ngIf="group.name !== 'Général'">
-          {{ group.name }}
-        </div>
-        <a *ngFor="let item of group.items"
-           [routerLink]="item.link"
-           [queryParams]="item.tab !== undefined ? { tab: item.tab } : null"
-           [class.active]="isNavActive(item)"
-           [title]="item.label"
-           class="sidebar-nav-link">
-          <span class="relative flex items-center justify-center shrink-0">
-            <mat-icon>{{ item.icon }}</mat-icon>
-            <span class="nav-badge absolute -top-1.5 -right-2 box-border min-w-[16px] h-[16px] px-1 rounded-full bg-warn text-white text-[9px] font-bold leading-[16px] text-center"
-                  *ngIf="navBadge(item) > 0">{{ navBadge(item) }}</span>
-          </span>
-          <span class="sidebar-nav-label" *ngIf="!sidebarCollapsed">{{ item.label }}</span>
-        </a>
+        <ng-container *ngIf="group.name !== 'Général'">
+          <button *ngIf="!sidebarCollapsed"
+                  type="button"
+                  class="nav-group-header"
+                  (click)="toggleGroup(group.name)"
+                  [attr.aria-expanded]="!isGroupCollapsed(group.name)">
+            <span class="truncate">{{ group.name }}</span>
+            <span class="flex items-center gap-1.5 shrink-0">
+              <span class="nav-group-badge" *ngIf="isGroupCollapsed(group.name) && groupBadge(group) > 0">
+                {{ groupBadge(group) }}
+              </span>
+              <mat-icon class="nav-group-chevron" [class.rotated]="isGroupCollapsed(group.name)">expand_more</mat-icon>
+            </span>
+          </button>
+          <div *ngIf="sidebarCollapsed" class="nav-group-divider" aria-hidden="true"></div>
+        </ng-container>
+        <ng-container *ngIf="sidebarCollapsed || !isGroupCollapsed(group.name)">
+          <a *ngFor="let item of group.items"
+             [routerLink]="item.link"
+             [queryParams]="item.tab !== undefined ? { tab: item.tab } : null"
+             [class.active]="isNavActive(item)"
+             [title]="item.tooltip || item.label"
+             class="sidebar-nav-link">
+            <span class="relative flex items-center justify-center shrink-0">
+              <mat-icon>{{ item.icon }}</mat-icon>
+              <span class="nav-badge absolute -top-1.5 -right-2 box-border min-w-[16px] h-[16px] px-1 rounded-full bg-warn text-white text-[9px] font-bold leading-[16px] text-center"
+                    *ngIf="navBadge(item) > 0">{{ navBadge(item) }}</span>
+            </span>
+            <span class="sidebar-nav-label" *ngIf="!sidebarCollapsed">{{ item.label }}</span>
+          </a>
+        </ng-container>
       </ng-container>
     </nav>
 
@@ -146,24 +161,37 @@
         <mat-icon class="!text-[20px] !w-5 !h-5">close</mat-icon>
       </button>
     </div>
-    <nav class="flex-1 overflow-y-auto px-3 py-3 space-y-1">
+    <nav class="flex-1 overflow-y-auto px-3 py-2.5 space-y-0.5">
       <ng-container *ngFor="let group of topNavGroups">
-        <div class="px-2.5 pt-3 pb-1 text-[10.5px] font-bold uppercase tracking-wider text-[#91AAA0]" *ngIf="group.name !== 'Général'">
-          {{ group.name }}
-        </div>
-        <a *ngFor="let item of group.items"
-           [routerLink]="item.link"
-           [queryParams]="item.tab !== undefined ? { tab: item.tab } : null"
-           (click)="mobileDrawerOpen = false"
-           [class.active]="isNavActive(item)"
-           class="sidebar-nav-link">
-          <span class="relative flex items-center justify-center shrink-0">
-            <mat-icon>{{ item.icon }}</mat-icon>
-            <span class="nav-badge absolute -top-1.5 -right-2 box-border min-w-[16px] h-[16px] px-1 rounded-full bg-warn text-white text-[9px] font-bold leading-[16px] text-center"
-                  *ngIf="navBadge(item) > 0">{{ navBadge(item) }}</span>
+        <button *ngIf="group.name !== 'Général'"
+                type="button"
+                class="nav-group-header"
+                (click)="toggleGroup(group.name)"
+                [attr.aria-expanded]="!isGroupCollapsed(group.name)">
+          <span class="truncate">{{ group.name }}</span>
+          <span class="flex items-center gap-1.5 shrink-0">
+            <span class="nav-group-badge" *ngIf="isGroupCollapsed(group.name) && groupBadge(group) > 0">
+              {{ groupBadge(group) }}
+            </span>
+            <mat-icon class="nav-group-chevron" [class.rotated]="isGroupCollapsed(group.name)">expand_more</mat-icon>
           </span>
-          <span class="sidebar-nav-label">{{ item.label }}</span>
-        </a>
+        </button>
+        <ng-container *ngIf="!isGroupCollapsed(group.name)">
+          <a *ngFor="let item of group.items"
+             [routerLink]="item.link"
+             [queryParams]="item.tab !== undefined ? { tab: item.tab } : null"
+             (click)="mobileDrawerOpen = false"
+             [class.active]="isNavActive(item)"
+             [title]="item.tooltip || item.label"
+             class="sidebar-nav-link">
+            <span class="relative flex items-center justify-center shrink-0">
+              <mat-icon>{{ item.icon }}</mat-icon>
+              <span class="nav-badge absolute -top-1.5 -right-2 box-border min-w-[16px] h-[16px] px-1 rounded-full bg-warn text-white text-[9px] font-bold leading-[16px] text-center"
+                    *ngIf="navBadge(item) > 0">{{ navBadge(item) }}</span>
+            </span>
+            <span class="sidebar-nav-label">{{ item.label }}</span>
+          </a>
+        </ng-container>
       </ng-container>
     </nav>
   </aside>

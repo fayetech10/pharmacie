@@ -30,6 +30,8 @@ import { InstallationService } from '../../core/hors-ligne/installation.service'
 
 interface NavItem {
   label: string;
+  /** Libellé complet affiché au survol si le libellé de la sidebar est raccourci. */
+  tooltip?: string;
   icon: string;
   link: string;
   tab?: number;
@@ -38,6 +40,8 @@ interface NavItem {
   /** Groupe logique pour l'affichage avec titre dans la barre latérale. */
   group?: string;
 }
+
+const COLLAPSED_GROUPS_STORAGE_KEY = 'csu_sidebar_collapsed_groups';
 
 @Component({
   selector: 'app-main-layout',
@@ -85,6 +89,53 @@ export class MainLayoutComponent implements OnInit {
 
   topNav: NavItem[] = [];
   topNavGroups: { name: string; items: NavItem[] }[] = [];
+  collapsedGroups = new Set<string>();
+
+  isGroupCollapsed(groupName: string): boolean {
+    return groupName !== 'Général' && this.collapsedGroups.has(groupName);
+  }
+
+  toggleGroup(groupName: string): void {
+    if (groupName === 'Général') return;
+    if (this.collapsedGroups.has(groupName)) {
+      this.collapsedGroups.delete(groupName);
+    } else {
+      this.collapsedGroups.add(groupName);
+    }
+    this.saveCollapsedGroups();
+  }
+
+  groupBadge(group: { name: string; items: NavItem[] }): number {
+    return group.items.reduce((sum, item) => sum + this.navBadge(item), 0);
+  }
+
+  private loadCollapsedGroups(): void {
+    try {
+      const raw = localStorage.getItem(COLLAPSED_GROUPS_STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        this.collapsedGroups = new Set(parsed.filter((v): v is string => typeof v === 'string'));
+      }
+    } catch (_) {}
+  }
+
+  private saveCollapsedGroups(): void {
+    try {
+      localStorage.setItem(COLLAPSED_GROUPS_STORAGE_KEY, JSON.stringify([...this.collapsedGroups]));
+    } catch (_) {}
+  }
+
+  /** Ouvre automatiquement le groupe contenant la route active pour qu'elle reste visible. */
+  private ensureActiveGroupExpanded(): void {
+    for (const group of this.topNavGroups) {
+      if (group.name !== 'Général' && group.items.some(item => this.isNavActive(item))) {
+        if (this.collapsedGroups.delete(group.name)) {
+          this.saveCollapsedGroups();
+        }
+      }
+    }
+  }
 
   /**
    * La barre de navigation mobile en bas d'écran est réservée exclusivement au Service Régional.
@@ -108,14 +159,20 @@ export class MainLayoutComponent implements OnInit {
       'Tableau de bord Centre': 'Accueil',
       'Tableau de bord District': 'Accueil',
       'Accueil du poste': 'Accueil',
+      'Prestataires': 'Saisies',
       'Enregistrement prestataires': 'Saisies',
       'Factures structures': 'Structures',
+      'Factures pharmacies': 'Pharmacies',
       'Factures des postes de santé': 'Postes',
+      'Factures postes': 'Postes',
       'Facture Structure sanitaire': 'Structures',
       'Facture Pharmacie': 'Pharmacies',
       'Paramétrage structures sanitaires': 'Structures',
+      'Structures sanitaires': 'Structures',
       'Nouvelle lettre de garantie': 'Nouvelle lettre',
+      'Lettre de garantie': 'Nouvelle lettre',
       'Patients enregistrés': 'Patients',
+      'Hors CSU': 'Hors CSU',
       'Hors CSU (patients payants)': 'Hors CSU',
       'Consolidation district': 'Consolidation'
     };
@@ -218,35 +275,35 @@ export class MainLayoutComponent implements OnInit {
     if (this.authService.isServiceRegional()) {
       return [
         { label: 'Tableau de bord', icon: 'space_dashboard', link: '/dashboard/espace-region/tableau-de-bord', group: 'Général' },
-        { label: 'Enregistrement prestataires', icon: 'app_registration', link: '/dashboard/espace-region/enregistrement-prestataires', group: 'Suivi' },
-        { label: 'Factures structures', icon: 'local_hospital', link: '/dashboard/espace-region/factures-structures', statuts: statutsStructure(NOTIFIABLES_REGION), group: 'Facturation' },
-        { label: 'Factures pharmacies', icon: 'local_pharmacy', link: '/dashboard/espace-region/factures-pharmacies', statuts: NOTIFIABLES_REGION, group: 'Facturation' },
-        { label: 'Suivi du traitement', icon: 'assignment_ind', link: '/dashboard/espace-region/suivi-traitement', group: 'Contrôle' },
-        { label: 'Suivi BCSU', icon: 'account_balance', link: '/dashboard/espace-region/suivi-bcsu', group: 'Contrôle' },
+        { label: 'Factures structures', icon: 'local_hospital', link: '/dashboard/espace-region/factures-structures', statuts: statutsStructure(NOTIFIABLES_REGION), group: 'Facturation & Suivi' },
+        { label: 'Factures pharmacies', icon: 'local_pharmacy', link: '/dashboard/espace-region/factures-pharmacies', statuts: NOTIFIABLES_REGION, group: 'Facturation & Suivi' },
+        { label: 'Prestataires', tooltip: 'Enregistrement prestataires', icon: 'app_registration', link: '/dashboard/espace-region/enregistrement-prestataires', group: 'Facturation & Suivi' },
+        { label: 'Suivi traitement', tooltip: 'Suivi du traitement', icon: 'assignment_ind', link: '/dashboard/espace-region/suivi-traitement', group: 'Facturation & Suivi' },
+        { label: 'Suivi BCSU', icon: 'account_balance', link: '/dashboard/espace-region/suivi-bcsu', group: 'Facturation & Suivi' },
+        { label: 'Districts sanitaires', icon: 'account_tree', link: '/dashboard/districts', group: 'Réseau & Agents' },
+        { label: 'Patients', icon: 'group', link: '/dashboard/patients', group: 'Réseau & Agents' },
+        { label: 'Pointages', icon: 'fingerprint', link: '/dashboard/pointages', group: 'Réseau & Agents' },
         { label: 'Paramétrage SR', icon: 'tune', link: '/dashboard/espace-region/parametrage', group: 'Configuration' },
-        { label: 'Import historique', icon: 'upload_file', link: '/dashboard/espace-region/import-historique', group: 'Configuration' },
-        { label: 'Districts sanitaires', icon: 'account_tree', link: '/dashboard/districts', group: 'Réseau de santé' },
-        { label: 'Patients', icon: 'group', link: '/dashboard/patients', group: 'Dossiers patients' },
-        { label: 'Pointages', icon: 'fingerprint', link: '/dashboard/pointages', group: 'Gestion agents' }
+        { label: 'Import historique', icon: 'upload_file', link: '/dashboard/espace-region/import-historique', group: 'Configuration' }
       ];
     }
     if (this.authService.isServiceCentral()) {
       return [
         { label: 'Tableau de bord', icon: 'space_dashboard', link: '/dashboard/espace-central', tab: 0, group: 'Général' },
-        { label: 'Facture Structure sanitaire', icon: 'request_quote', link: '/dashboard/espace-central', tab: 1, statuts: statutsStructure(NOTIFIABLES_CENTRAL), group: 'Facturation' },
-        { label: 'Facture Pharmacie', icon: 'receipt_long', link: '/dashboard/espace-central', tab: 2, statuts: NOTIFIABLES_CENTRAL, group: 'Facturation' },
-        { label: 'Paramétrage pharmacie', icon: 'local_pharmacy', link: '/dashboard/pharmacies', group: 'Réseau de santé' },
-        { label: 'Paramétrage structures sanitaires', icon: 'local_hospital', link: '/dashboard/structures-sanitaires', group: 'Réseau de santé' },
-        { label: 'Pointages', icon: 'fingerprint', link: '/dashboard/pointages', group: 'Gestion agents' }
+        { label: 'Factures structures', tooltip: 'Facture Structure sanitaire', icon: 'request_quote', link: '/dashboard/espace-central', tab: 1, statuts: statutsStructure(NOTIFIABLES_CENTRAL), group: 'Facturation' },
+        { label: 'Factures pharmacies', tooltip: 'Facture Pharmacie', icon: 'receipt_long', link: '/dashboard/espace-central', tab: 2, statuts: NOTIFIABLES_CENTRAL, group: 'Facturation' },
+        { label: 'Pharmacies', tooltip: 'Paramétrage pharmacie', icon: 'local_pharmacy', link: '/dashboard/pharmacies', group: 'Réseau & Agents' },
+        { label: 'Structures sanitaires', tooltip: 'Paramétrage structures sanitaires', icon: 'local_hospital', link: '/dashboard/structures-sanitaires', group: 'Réseau & Agents' },
+        { label: 'Pointages', icon: 'fingerprint', link: '/dashboard/pointages', group: 'Réseau & Agents' }
       ];
     }
     if (this.authService.isBcsu()) {
       // Organisé comme le poste de santé : un accueil à tuiles, puis une entrée par activité.
       return [
         { label: 'Accueil', icon: 'space_dashboard', link: '/dashboard/espace-bcsu', tab: 0, group: 'Général' },
-        { label: 'Nouvelle lettre de garantie', icon: 'note_add', link: '/dashboard/espace-bcsu', tab: 1, group: 'Guichet' },
-        { label: 'Patients enregistrés', icon: 'group', link: '/dashboard/espace-bcsu', tab: 2, group: 'Guichet' },
-        { label: 'Constats', icon: 'fact_check', link: '/dashboard/espace-bcsu', tab: 3, group: 'Suivi' },
+        { label: 'Lettre de garantie', tooltip: 'Nouvelle lettre de garantie', icon: 'note_add', link: '/dashboard/espace-bcsu', tab: 1, group: 'Guichet & Suivi' },
+        { label: 'Patients enregistrés', icon: 'group', link: '/dashboard/espace-bcsu', tab: 2, group: 'Guichet & Suivi' },
+        { label: 'Constats', icon: 'fact_check', link: '/dashboard/espace-bcsu', tab: 3, group: 'Guichet & Suivi' },
         { label: 'Paramétrage', icon: 'tune', link: '/dashboard/espace-bcsu', tab: 4, group: 'Configuration' }
       ];
     }
@@ -263,14 +320,14 @@ export class MainLayoutComponent implements OnInit {
       const siege = this.authService.aCapaciteDistrict()
         ? [
             { label: 'Consolidation district', icon: 'stacked_bar_chart', link: '/dashboard/espace-district', tab: 0, group: 'District' },
-            { label: 'Factures des postes de santé', icon: 'medical_services', link: '/dashboard/espace-district', tab: 2, group: 'District' }
+            { label: 'Factures postes', tooltip: 'Factures des postes de santé', icon: 'medical_services', link: '/dashboard/espace-district', tab: 2, group: 'District' }
           ]
         : [];
       return [
-        { label: 'Tableau de bord Centre', icon: 'space_dashboard', link: '/dashboard/espace-centre', tab: 0, group: 'Général' },
-        { label: 'Facturation CSU', icon: 'note_add', link: '/dashboard/espace-centre', tab: 2, group: 'Facturation' },
-        { label: 'Mes factures', icon: 'receipt_long', link: '/dashboard/espace-centre', tab: 3, group: 'Facturation' },
-        { label: 'Hors CSU (patients payants)', icon: 'point_of_sale', link: '/dashboard/espace-centre', tab: 4, group: 'Caisse' },
+        { label: 'Tableau de bord', tooltip: 'Tableau de bord Centre', icon: 'space_dashboard', link: '/dashboard/espace-centre', tab: 0, group: 'Général' },
+        { label: 'Facturation CSU', icon: 'note_add', link: '/dashboard/espace-centre', tab: 2, group: 'Facturation & Caisse' },
+        { label: 'Mes factures', icon: 'receipt_long', link: '/dashboard/espace-centre', tab: 3, group: 'Facturation & Caisse' },
+        { label: 'Hors CSU', tooltip: 'Hors CSU (patients payants)', icon: 'point_of_sale', link: '/dashboard/espace-centre', tab: 4, group: 'Facturation & Caisse' },
         { label: 'Paramètres', icon: 'settings', link: '/dashboard/espace-centre', tab: 5, group: 'Configuration' },
         // Écrans du district : seulement si ce centre est le siège de son district.
         ...siege
@@ -280,30 +337,30 @@ export class MainLayoutComponent implements OnInit {
       return [
         { label: 'Nouvelle facturation', icon: 'note_add', link: '/dashboard/espace-structure', tab: 0, group: 'Facturation' },
         { label: 'Mes factures', icon: 'receipt_long', link: '/dashboard/espace-structure', tab: 1, group: 'Facturation' },
-        { label: 'Hors CSU (patients payants)', icon: 'point_of_sale', link: '/dashboard/espace-structure', tab: 3, group: 'Caisse' },
+        { label: 'Hors CSU', tooltip: 'Hors CSU (patients payants)', icon: 'point_of_sale', link: '/dashboard/espace-structure', tab: 3, group: 'Facturation' },
         { label: 'Paramètres', icon: 'settings', link: '/dashboard/espace-structure', tab: 4, group: 'Configuration' }
       ];
     }
     if (this.authService.isDistrict()) {
       return [
-        { label: 'Tableau de bord District', icon: 'space_dashboard', link: '/dashboard/espace-district', tab: 0, group: 'Général' },
-        { label: 'Consolidation district', icon: 'stacked_bar_chart', link: '/dashboard/espace-district', tab: 0, group: 'Pilotage' },
-        { label: 'Structures sanitaires', icon: 'local_hospital', link: '/dashboard/espace-district', tab: 1, group: 'Réseau de santé' },
+        { label: 'Tableau de bord', tooltip: 'Tableau de bord District', icon: 'space_dashboard', link: '/dashboard/espace-district', tab: 0, group: 'Général' },
+        { label: 'Consolidation district', icon: 'stacked_bar_chart', link: '/dashboard/espace-district', tab: 0, group: 'Général' },
+        { label: 'Structures sanitaires', icon: 'local_hospital', link: '/dashboard/espace-district', tab: 1, group: 'Contrôle & Réseau' },
         // Contrôle des factures des postes de santé : réservé au district (08/10/2026).
-        { label: 'Factures des postes de santé', icon: 'medical_services', link: '/dashboard/espace-district', tab: 2, group: 'Contrôle' }
+        { label: 'Factures postes', tooltip: 'Factures des postes de santé', icon: 'medical_services', link: '/dashboard/espace-district', tab: 2, group: 'Contrôle & Réseau' }
       ];
     }
     // ADMIN : toutes les destinations avec tableau de bord en tête
     return [
-      { label: 'Tableau de bord Admin', icon: 'space_dashboard', link: '/dashboard/espace-admin', group: 'Général' },
+      { label: 'Tableau de bord', tooltip: 'Tableau de bord Admin', icon: 'space_dashboard', link: '/dashboard/espace-admin', group: 'Général' },
       { label: 'Régions', icon: 'map', link: '/dashboard/regions', group: 'Administration' },
       { label: 'Districts sanitaires', icon: 'account_tree', link: '/dashboard/districts', group: 'Administration' },
       { label: 'Utilisateurs', icon: 'manage_accounts', link: '/dashboard/utilisateurs', group: 'Administration' },
       { label: 'Médicaments', icon: 'medication', link: '/dashboard/medicaments', group: 'Administration' },
-      { label: 'Référentiel des prestations', icon: 'price_change', link: '/dashboard/referentiel', group: 'Administration' },
-      { label: 'Prestations par défaut des postes', icon: 'medical_services', link: '/dashboard/prestations-postes', group: 'Administration' },
-      { label: 'Paramétrage pharmacie', icon: 'local_pharmacy', link: '/dashboard/pharmacies', group: 'Réseau de santé' },
-      { label: 'Paramétrage structures sanitaires', icon: 'local_hospital', link: '/dashboard/structures-sanitaires', group: 'Réseau de santé' },
+      { label: 'Prestations', tooltip: 'Référentiel des prestations', icon: 'price_change', link: '/dashboard/referentiel', group: 'Administration' },
+      { label: 'Prestations postes', tooltip: 'Prestations par défaut des postes', icon: 'medical_services', link: '/dashboard/prestations-postes', group: 'Administration' },
+      { label: 'Pharmacies', tooltip: 'Paramétrage pharmacie', icon: 'local_pharmacy', link: '/dashboard/pharmacies', group: 'Réseau de santé' },
+      { label: 'Structures sanitaires', tooltip: 'Paramétrage structures sanitaires', icon: 'local_hospital', link: '/dashboard/structures-sanitaires', group: 'Réseau de santé' },
       { label: 'Patients', icon: 'group', link: '/dashboard/patients', group: 'Dossiers patients' },
       { label: 'Feuilles de soins', icon: 'description', link: '/dashboard/feuilles-soins', group: 'Dossiers patients' }
     ];
@@ -364,9 +421,11 @@ export class MainLayoutComponent implements OnInit {
       });
     }
     
+    this.loadCollapsedGroups();
     this.currentUrl = this.router.url;
     this.topNav = this.buildTopNav();
     this.topNavGroups = this.buildTopNavGroups();
+    this.ensureActiveGroupExpanded();
 
     let lastPath = this.currentUrl.split('?')[0];
     this.router.events
@@ -377,6 +436,7 @@ export class MainLayoutComponent implements OnInit {
       .subscribe(e => {
         this.currentUrl = e.urlAfterRedirects;
         this.mobileDrawerOpen = false;
+        this.ensureActiveGroupExpanded();
         // Rafraîchit les compteurs au changement de page (pas sur un simple changement d'onglet).
         const path = this.currentUrl.split('?')[0];
         if (path !== lastPath) {
