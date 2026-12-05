@@ -322,17 +322,28 @@ export class ParametrageSrComponent implements OnInit {
   }
 
   exporterIdentifiantsStructures(): void {
-    if (!this.structures.length) {
-      this.snackBar.open('Aucune structure sanitaire à exporter.', 'Fermer', { duration: 3000 });
+    const structuresAExporter = this.structuresFiltrees;
+    if (!structuresAExporter.length) {
+      this.snackBar.open('Aucune structure sanitaire à exporter avec ces filtres.', 'Fermer', { duration: 3000 });
       return;
     }
 
+    const district = this.filtreDistrictStructures && this.filtreDistrictStructures !== SANS_DISTRICT
+      ? this.districts.find(d => d.id === this.filtreDistrictStructures)?.nom
+      : '';
+    const suffixeDistrict = district
+      ? district.normalize('NFD').replace(/\p{M}/gu, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '')
+      : '';
+    const nomFichier = suffixeDistrict
+      ? `identifiants_structures_${suffixeDistrict}.pdf`
+      : 'identifiants_structures_sanitaires.pdf';
+
     this.exportIdentifiantsEnCours = true;
-    this.structureService.exportIdentifiantsPdf(this.structures.map(s => s.id)).subscribe({
+    this.structureService.exportIdentifiantsPdf(structuresAExporter.map(s => s.id)).subscribe({
       next: (blob) => {
         this.exportIdentifiantsEnCours = false;
-        this.telechargerBlob(blob, 'identifiants_structures_sanitaires.pdf');
-        this.snackBar.open(`Identifiants exportés pour ${this.structures.length} structure(s).`, 'Fermer', { duration: 3500 });
+        this.telechargerBlob(blob, nomFichier);
+        this.snackBar.open(`Identifiants exportés pour ${structuresAExporter.length} structure(s).`, 'Fermer', { duration: 3500 });
       },
       error: (err) => {
         this.exportIdentifiantsEnCours = false;

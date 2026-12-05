@@ -83,7 +83,7 @@
             <mat-icon>download</mat-icon>
             <span>{{ modeleStructuresEnCours ? 'Téléchargement…' : 'Télécharger le modèle' }}</span>
           </button>
-          <button mat-menu-item type="button" (click)="exporterIdentifiantsStructures()" [disabled]="exportIdentifiantsEnCours || !structures.length">
+          <button mat-menu-item type="button" (click)="exporterIdentifiantsStructures()" [disabled]="exportIdentifiantsEnCours || !structuresFiltrees.length">
             <mat-icon>picture_as_pdf</mat-icon>
             <span>{{ exportIdentifiantsEnCours ? 'Export en cours…' : 'Exporter les identifiants' }}</span>
           </button>
