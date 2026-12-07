@@ -53,10 +53,20 @@ export interface SparklinePoint {
   y: number;
 }
 
+interface PosteFacturesNonEnvoyees {
+  id: string;
+  nom: string;
+  districtId?: string;
+  factures: FactureAssigneeResume[];
+  totalBeneficiaires: number;
+  montantTotal: number;
+}
+
 interface GroupeFacturesPosteNonEnvoyees {
   id: string;
   nom: string;
-  factures: FactureAssigneeResume[];
+  postes: PosteFacturesNonEnvoyees[];
+  totalFactures: number;
 }
 
 /** Statuts regroupés pour le tableau de bord (une facture appartient à un seul groupe). */
@@ -1084,7 +1094,11 @@ export class RegionalDashboardComponent implements OnInit {
   }
 
   get totalFacturesPosteNonEnvoyeesModal(): number {
-    return this.facturesPosteNonEnvoyeesParDistrict.reduce((total, groupe) => total + groupe.factures.length, 0);
+    return this.facturesPosteNonEnvoyeesParDistrict.reduce((total, groupe) => total + groupe.totalFactures, 0);
+  }
+
+  get totalPostesNonEnvoyesModal(): number {
+    return this.facturesPosteNonEnvoyeesParDistrict.reduce((total, groupe) => total + groupe.postes.length, 0);
   }
 
   ouvrirModalFacturesPosteNonEnvoyees(): void {
@@ -1102,21 +1116,53 @@ export class RegionalDashboardComponent implements OnInit {
     this.srService.getFacturesPostesNonEnvoyees(this.annee).subscribe({
       next: factures => {
         this.nombreFacturesPosteNonEnvoyees = factures.length;
-        const groupes = new Map<string, GroupeFacturesPosteNonEnvoyees>();
+        const groupes = new Map<string, { id: string; nom: string; postes: Map<string, PosteFacturesNonEnvoyees> }>();
         for (const facture of factures) {
           const districtNom = facture.districtNom?.trim() || 'District non renseigné';
           const districtId = facture.districtId || districtNom.toLocaleLowerCase('fr');
-          const groupe = groupes.get(districtId) || { id: districtId, nom: districtNom, factures: [] };
-          groupe.factures.push(facture);
-          groupes.set(districtId, groupe);
+          let groupe = groupes.get(districtId);
+          if (!groupe) {
+            groupe = { id: districtId, nom: districtNom, postes: new Map<string, PosteFacturesNonEnvoyees>() };
+            groupes.set(districtId, groupe);
+          }
+
+          const posteNom = facture.etablissementNom?.trim() || 'Poste de santé';
+          const posteId = facture.etablissementId || posteNom.toLocaleLowerCase('fr');
+          let poste = groupe.postes.get(posteId);
+          if (!poste) {
+            poste = {
+              id: posteId,
+              nom: posteNom,
+              districtId: facture.districtId,
+              factures: [],
+              totalBeneficiaires: 0,
+              montantTotal: 0
+            };
+            groupe.postes.set(posteId, poste);
+          }
+
+          poste.factures.push(facture);
+          poste.totalBeneficiaires += facture.nombreBeneficiaires || 0;
+          poste.montantTotal += facture.montantTotal || 0;
         }
 
         this.facturesPosteNonEnvoyeesParDistrict = [...groupes.values()]
-          .map(groupe => ({
-            ...groupe,
-            factures: groupe.factures.sort((a, b) =>
-              b.annee - a.annee || b.mois - a.mois || a.etablissementNom.localeCompare(b.etablissementNom, 'fr'))
-          }))
+          .map(groupe => {
+            const postes = [...groupe.postes.values()]
+              .map(poste => ({
+                ...poste,
+                factures: poste.factures.sort((a, b) =>
+                  b.annee - a.annee || b.mois - a.mois || this.libelleRegime(a.regime).localeCompare(this.libelleRegime(b.regime), 'fr'))
+              }))
+              .sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+
+            return {
+              id: groupe.id,
+              nom: groupe.nom,
+              postes,
+              totalFactures: postes.reduce((sum, poste) => sum + poste.factures.length, 0)
+            };
+          })
           .sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
         this.chargementFacturesPosteNonEnvoyees = false;
       },
@@ -1187,6 +1233,10 @@ export class RegionalDashboardComponent implements OnInit {
   }
 
   trackByGroupeFacturesNonEnvoyees(_index: number, item: GroupeFacturesPosteNonEnvoyees): string {
+    return item.id;
+  }
+
+  trackByPosteNonEnvoye(_index: number, item: PosteFacturesNonEnvoyees): string {
     return item.id;
   }
 

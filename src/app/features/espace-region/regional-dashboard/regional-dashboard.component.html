@@ -598,7 +598,7 @@
             Factures de postes non envoyées
           </h2>
           <p class="!mb-0 mt-1 text-[13px] text-text-secondary">
-            {{ totalFacturesPosteNonEnvoyeesModal }} facture(s) en brouillon des mois précédents pour {{ annee }}, réparties par district.
+            {{ totalFacturesPosteNonEnvoyeesModal }} facture(s) en brouillon des mois précédents sur {{ totalPostesNonEnvoyesModal }} poste(s) pour {{ annee }}, réparties par district et par poste.
           </p>
         </div>
         <button type="button" (click)="fermerModalFacturesPosteNonEnvoyees()" aria-label="Fermer"
@@ -636,28 +636,46 @@
             <header class="flex items-center justify-between gap-3 border-b border-border-light px-4 py-3 sm:px-5">
               <h3 class="!m-0 truncate text-[14px] font-bold text-text-primary">{{ groupe.nom }}</h3>
               <span class="shrink-0 rounded-full bg-amber-50 px-2.5 py-1 text-[12px] font-semibold text-amber-800">
-                {{ groupe.factures.length }} facture(s)
+                {{ groupe.postes.length }} poste(s) · {{ groupe.totalFactures }} facture(s)
               </span>
             </header>
             <div class="divide-y divide-border-light">
-              <article *ngFor="let facture of groupe.factures; trackBy: trackByFactureNonEnvoyee"
-                       class="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-                <div class="min-w-0">
-                  <div class="truncate text-[14px] font-semibold text-text-primary">{{ facture.etablissementNom }}</div>
-                  <div class="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] text-text-secondary">
-                    <span>{{ libelleRegime(facture.regime) }}</span>
-                    <span>{{ facture.mois | number:'2.0-0' }}/{{ facture.annee }}</span>
-                    <span>{{ facture.nombreBeneficiaires }} bénéficiaire(s)</span>
-                    <span class="font-semibold text-text-primary">{{ formatMontant(facture.montantTotal) }}</span>
-                    <span class="rounded-full bg-field px-2 py-0.5 text-[11px] font-semibold text-text-secondary">Brouillon</span>
+              <div *ngFor="let poste of groupe.postes; trackBy: trackByPosteNonEnvoye" class="px-4 py-3.5 sm:px-5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex min-w-0 items-center gap-2">
+                    <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-700">
+                      <mat-icon class="!h-4 !w-4 !text-[16px]">local_hospital</mat-icon>
+                    </span>
+                    <span class="truncate text-[14px] font-bold text-text-primary">{{ poste.nom }}</span>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2 text-[12px] text-text-secondary">
+                    <span class="rounded-full bg-indigo-50 px-2.5 py-0.5 font-semibold text-indigo-800">
+                      {{ poste.factures.length }} facture(s)
+                    </span>
+                    <span>{{ poste.totalBeneficiaires }} bénéficiaire(s)</span>
+                    <span class="font-semibold text-text-primary">{{ formatMontant(poste.montantTotal) }}</span>
                   </div>
                 </div>
-                <button type="button" (click)="ouvrirFacturePosteNonEnvoyee(facture)"
-                        class="pressable inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[12.5px] font-semibold text-emerald-800 hover:bg-emerald-100">
-                  <mat-icon class="!h-4 !w-4 !text-[16px]">open_in_new</mat-icon>
-                  Ouvrir la facture
-                </button>
-              </article>
+                <div class="mt-2.5 space-y-2 border-l-2 border-indigo-100 pl-3 sm:pl-4">
+                  <article *ngFor="let facture of poste.factures; trackBy: trackByFactureNonEnvoyee"
+                           class="flex flex-col gap-2 rounded-lg border border-border-light bg-bg/60 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+                    <div class="min-w-0">
+                      <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12.5px] text-text-secondary">
+                        <span class="font-semibold text-text-primary">{{ libelleRegime(facture.regime) }}</span>
+                        <span>{{ facture.mois | number:'2.0-0' }}/{{ facture.annee }}</span>
+                        <span>{{ facture.nombreBeneficiaires }} bénéficiaire(s)</span>
+                        <span class="font-semibold text-text-primary">{{ formatMontant(facture.montantTotal) }}</span>
+                        <span class="rounded-full bg-field px-2 py-0.5 text-[11px] font-semibold text-text-secondary">Brouillon</span>
+                      </div>
+                    </div>
+                    <button type="button" (click)="ouvrirFacturePosteNonEnvoyee(facture)"
+                            class="pressable inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[12px] font-semibold text-emerald-800 hover:bg-emerald-100">
+                      <mat-icon class="!h-4 !w-4 !text-[16px]">open_in_new</mat-icon>
+                      Ouvrir la facture
+                    </button>
+                  </article>
+                </div>
+              </div>
             </div>
           </section>
         </div>
