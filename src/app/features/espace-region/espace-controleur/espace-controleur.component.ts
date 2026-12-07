@@ -15,6 +15,7 @@ import { FactureCountService } from '../../../core/services/facture-count.servic
 import { Facture } from '../../../core/models/facture.model';
 import { REGIME_LABELS, Regime } from '../../../core/models/bcsu.model';
 import { FactureStructure, TypePiece } from '../../../core/models/structure.model';
+import { tauxSencsuPoste } from '../../espace-poste/poste-facturation';
 import { from, Observable, throwError } from 'rxjs';
 import { concatMap, toArray } from 'rxjs/operators';
 import { telechargerFichier } from '../../../core/utils/telechargement';
@@ -28,8 +29,11 @@ export interface PatientControleLigne {
   sexe: string;
   dateNaissance: string;
   datePriseEnCharge: string;
+  categorieCarte?: string;
   statutDossier: string;
   montantTotal: number;
+  montantSencsu: number;
+  montantBeneficiaire: number;
   statutLigne: string; // CONFORME, REJETEE
   motifRejet?: string;
   pieces: string[];
@@ -43,6 +47,8 @@ export interface PatientControleLigne {
     quantite: number;
     prixUnitaire: number;
     montant: number;
+    montantSencsu: number;
+    montantBeneficiaire: number;
     statut: string; // ACCEPTEE, REJETEE
     motifRejet?: string;
     verifiee?: boolean;
@@ -375,21 +381,36 @@ export class EspaceControleurComponent implements OnInit, OnDestroy {
       ? !!origine && ('dossiers' in origine && !!origine.dossiers?.length || 'lignes' in origine && !!origine.lignes?.length)
       : !!origine && 'lignes' in origine && !!origine.lignes?.length;
     const patients = sourceReelle ? this.srService.getPatientsPourFacture(fac) as any[] : [];
+    const regimeFacture = this.getRegimeCodeEffectif(fac);
     this.patients = patients.map((patient, index) => {
       const id = String(patient.id || `ligne-${index}`);
       const motifPatient = patient.motifRejet;
+      const tauxPatient = fac.typeEtablissement === 'PHARMACIE'
+        ? 0.5
+        : tauxSencsuPoste((regimeFacture || undefined) as Regime | undefined, patient.categorieCarte);
       const prestations = (patient.prestations || []).map((prestation: any, prestationIndex: number) => {
         const prestationId = String(prestation.id || `${id}-ligne-${prestationIndex}`);
         const motifLigne = prestation.motifRejet;
         const estRejet = !!motifPatient || !!motifLigne || prestation.statutLigne === 'REJETEE';
+        const quantite = Number(prestation.quantite) || 1;
+        const prixUnitaire = Number(prestation.prixUnitaire) || 0;
+        const montant = Number(prestation.montant) || (quantite * prixUnitaire);
+        const montantSencsu = prestation.montantSencsu !== undefined && prestation.montantSencsu !== null
+          ? Number(prestation.montantSencsu)
+          : Math.round(montant * tauxPatient);
+        const montantBeneficiaire = prestation.montantBeneficiaire !== undefined && prestation.montantBeneficiaire !== null
+          ? Number(prestation.montantBeneficiaire)
+          : Math.max(0, montant - montantSencsu);
         return {
           id: prestationId,
           designation: prestation.designation || 'Prestation',
           codeActe: prestation.codeActe || '',
           date: prestation.datePriseEnCharge || prestation.date || '',
-          quantite: Number(prestation.quantite) || 1,
-          prixUnitaire: Number(prestation.prixUnitaire) || 0,
-          montant: Number(prestation.montant) || 0,
+          quantite,
+          prixUnitaire,
+          montant,
+          montantSencsu,
+          montantBeneficiaire,
           statut: estRejet ? 'REJETEE' : 'ACCEPTEE',
           motifRejet: motifLigne || motifPatient,
           verifiee: estRejet || prestation.statutLigne === 'ACCEPTEE' || !!prestation.controleRegionLe || fac.statut === 'VALIDEE_SR',
@@ -397,6 +418,17 @@ export class EspaceControleurComponent implements OnInit, OnDestroy {
         };
       });
       const estRejete = !!motifPatient || patient.statutLigne === 'REJETEE' || prestations.some((pr: any) => pr.statut === 'REJETEE');
+      const montantTotal = prestations.length
+        ? prestations.reduce((sum: number, p: any) => sum + p.montant, 0)
+        : (Number(patient.montantTotal) || 0);
+      const montantSencsu = prestations.length
+        ? prestations.reduce((sum: number, p: any) => sum + p.montantSencsu, 0)
+        : (patient.montantSencsu !== undefined && patient.montantSencsu !== null
+          ? Number(patient.montantSencsu)
+          : Math.round(montantTotal * tauxPatient));
+      const montantBeneficiaire = prestations.length
+        ? prestations.reduce((sum: number, p: any) => sum + p.montantBeneficiaire, 0)
+        : Math.max(0, montantTotal - montantSencsu);
       return {
         id,
         nom: patient.nom || 'Bénéficiaire',
@@ -406,8 +438,11 @@ export class EspaceControleurComponent implements OnInit, OnDestroy {
         sexe: patient.sexe || '',
         dateNaissance: patient.dateNaissance || '',
         datePriseEnCharge: patient.datePriseEnCharge || '',
+        categorieCarte: patient.categorieCarte || undefined,
         statutDossier: patient.statutDossier || 'COMPLET',
-        montantTotal: Number(patient.montantTotal) || prestations.reduce((sum: number, p: any) => sum + p.montant, 0),
+        montantTotal,
+        montantSencsu,
+        montantBeneficiaire,
         statutLigne: estRejete ? 'REJETEE' : 'CONFORME',
         motifRejet: motifPatient,
         pieces: Array.isArray(patient.pieces) ? patient.pieces : [],
@@ -479,11 +514,49 @@ export class EspaceControleurComponent implements OnInit, OnDestroy {
     return Math.round((this.nbPrestationsControlees / total) * 100);
   }
 
+  tauxSencsuRatioFacture(fac: FactureAssigneeResume | null | undefined = this.factureEnControle): number {
+    if (!fac) return 1;
+    if (fac.typeEtablissement === 'PHARMACIE') return 0.5;
+    const code = this.getRegimeCodeEffectif(fac);
+    return tauxSencsuPoste((code || undefined) as Regime | undefined);
+  }
+
+  get tauxSencsuFacture(): number {
+    return Math.round(this.tauxSencsuRatioFacture(this.factureEnControle) * 100);
+  }
+
+  tauxSencsuPatient(p: PatientControleLigne): number {
+    if (this.factureEnControle?.typeEtablissement === 'PHARMACIE') return 50;
+    if (p.montantTotal > 0 && p.prestations.length > 0) {
+      return Math.round((p.montantSencsu / p.montantTotal) * 100);
+    }
+    const code = this.getRegimeCodeEffectif(this.factureEnControle);
+    return Math.round(tauxSencsuPoste((code || undefined) as Regime | undefined, p.categorieCarte) * 100);
+  }
+
+  get montantTotalFacture(): number {
+    if (!this.patients.length) return this.factureEnControle?.montantTotal || 0;
+    return this.patients.reduce((sum, p) => sum + p.montantTotal, 0);
+  }
+
+  get montantSencsuFacture(): number {
+    if (!this.patients.length) {
+      return this.factureEnControle?.montantSencsu
+        ?? Math.round((this.factureEnControle?.montantTotal || 0) * this.tauxSencsuRatioFacture());
+    }
+    return this.patients.reduce((sum, p) => sum + p.montantSencsu, 0);
+  }
+
+  get montantBeneficiaireFacture(): number {
+    return Math.max(0, this.montantTotalFacture - this.montantSencsuFacture);
+  }
+
   get montantValideFacture(): number {
+    if (!this.patients.length) return this.montantSencsuFacture;
     return this.patients.reduce((sum, p) => {
       const valid = p.prestations
         .filter(pr => pr.statut !== 'REJETEE')
-        .reduce((s, pr) => s + pr.montant, 0);
+        .reduce((s, pr) => s + pr.montantSencsu, 0);
       return sum + valid;
     }, 0);
   }
@@ -492,7 +565,7 @@ export class EspaceControleurComponent implements OnInit, OnDestroy {
     return this.patients.reduce((sum, p) => {
       const rej = p.prestations
         .filter(pr => pr.statut === 'REJETEE')
-        .reduce((s, pr) => s + pr.montant, 0);
+        .reduce((s, pr) => s + pr.montantSencsu, 0);
       return sum + rej;
     }, 0);
   }
@@ -505,13 +578,13 @@ export class EspaceControleurComponent implements OnInit, OnDestroy {
   montantValidePatient(p: PatientControleLigne): number {
     return p.prestations
       .filter(pr => pr.statut !== 'REJETEE')
-      .reduce((sum, pr) => sum + pr.montant, 0);
+      .reduce((sum, pr) => sum + pr.montantSencsu, 0);
   }
 
   montantRejetePatient(p: PatientControleLigne): number {
     return p.prestations
       .filter(pr => pr.statut === 'REJETEE')
-      .reduce((sum, pr) => sum + pr.montant, 0);
+      .reduce((sum, pr) => sum + pr.montantSencsu, 0);
   }
 
   // === NAVIGATION RAPIDE ENTRE PATIENTS ===

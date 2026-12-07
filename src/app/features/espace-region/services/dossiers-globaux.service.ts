@@ -3,6 +3,8 @@ import jsPDF from 'jspdf';
 import JSZip from 'jszip';
 import { FactureStructure, DossierPatient, LigneFactureStructure } from '../../../core/models/structure.model';
 import { Facture, LigneFacture } from '../../../core/models/facture.model';
+import { Regime } from '../../../core/models/bcsu.model';
+import { tauxSencsuPoste } from '../../espace-poste/poste-facturation';
 import { telechargerFichier } from '../../../core/utils/telechargement';
 
 @Injectable({
@@ -294,7 +296,9 @@ export class DossiersGlobauxService {
     const lignes = data.lignes || [];
     for (let i = 0; i < Math.min(lignes.length, 5); i++) {
       const l = lignes[i];
-      const mnt = l.montantSencsu || l.montant || (l.quantite * l.prixUnitaire) || 0;
+      const montantBrut = l.montant ?? ((l.quantite || 1) * (l.prixUnitaire || 0));
+      const taux = tauxSencsuPoste(data.regime as Regime, data.dossier?.categorieCarte);
+      const mnt = l.montantSencsu ?? Math.round(montantBrut * taux);
       totalCsu += mnt;
       doc.setFont('helvetica', 'normal');
       doc.setTextColor(30, 41, 59);

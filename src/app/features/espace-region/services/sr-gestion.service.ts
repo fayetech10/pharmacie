@@ -13,6 +13,8 @@ import { FactureEventsService } from '../../../core/services/facture-events.serv
 import { User, Role } from '../../../core/models/user.model';
 import { FactureStructure, DossierPatient, LigneFactureStructure, StructureSanitaire, typeEffectifStructure } from '../../../core/models/structure.model';
 import { Facture, LigneFacture, StatutFacture } from '../../../core/models/facture.model';
+import { Regime } from '../../../core/models/bcsu.model';
+import { tauxSencsuPoste } from '../../espace-poste/poste-facturation';
 import { District } from '../../../core/models/referentiel.model';
 import { Pharmacie } from '../../../core/models/pharmacie.model';
 
@@ -611,7 +613,7 @@ export class SrGestionService {
             mois: fp.mois,
             annee: fp.annee,
             montantTotal: fp.montantTotal || 0,
-            montantSencsu: Number((fp as any).montantSencsu) || 0,
+            montantSencsu: (fp as any).montantSencsu ?? Math.round((fp.montantTotal || 0) * 0.5),
             nombreBeneficiaires: nbBen,
             statut: this.statutPourSuiviSR(String(fp.statut || '')),
             controleurId: fp.controleurId,
@@ -1191,26 +1193,34 @@ export class SrGestionService {
             return false;
           });
 
-          const prestations = matchingLines.map((l, lIdx) => ({
-            id: l.prestationId || `${d.id}-l${lIdx}`,
-            ligneIndex: fs.lignes?.indexOf(l) ?? -1,
-            dossierId: d.id,
-            designation: l.designation,
-            codeActe: l.codeActe || '',
-            datePriseEnCharge: l.datePriseEnCharge || '',
-            heurePriseEnCharge: l.heurePriseEnCharge || '',
-            quantite: l.quantite || 1,
-            prixUnitaire: l.prixUnitaire || 0,
-            montant: l.montant || ((l.quantite || 1) * (l.prixUnitaire || 0)),
-            montantSencsu: l.montantSencsu || Math.round((l.montant || 0) * 0.8),
-            montantBeneficiaire: l.montantBeneficiaire || Math.round((l.montant || 0) * 0.2),
-            statutLigne: l.statutLigne || 'EN_ATTENTE',
-            motifRejet: l.motifRejet,
-            controleRegionLe: l.controleRegionLe,
-            controleRegionPar: l.controleRegionPar
-          }));
+          const taux = tauxSencsuPoste(fs.regime, d.categorieCarte);
+          const prestations = matchingLines.map((l, lIdx) => {
+            const montant = l.montant || ((l.quantite || 1) * (l.prixUnitaire || 0));
+            const montantSencsu = l.montantSencsu ?? Math.round(montant * taux);
+            const montantBeneficiaire = l.montantBeneficiaire ?? Math.max(0, montant - montantSencsu);
+            return {
+              id: l.prestationId || `${d.id}-l${lIdx}`,
+              ligneIndex: fs.lignes?.indexOf(l) ?? -1,
+              dossierId: d.id,
+              designation: l.designation,
+              codeActe: l.codeActe || '',
+              datePriseEnCharge: l.datePriseEnCharge || '',
+              heurePriseEnCharge: l.heurePriseEnCharge || '',
+              quantite: l.quantite || 1,
+              prixUnitaire: l.prixUnitaire || 0,
+              montant,
+              montantSencsu,
+              montantBeneficiaire,
+              statutLigne: l.statutLigne || 'EN_ATTENTE',
+              motifRejet: l.motifRejet,
+              controleRegionLe: l.controleRegionLe,
+              controleRegionPar: l.controleRegionPar
+            };
+          });
 
           const mntTotal = prestations.reduce((sum, p) => sum + p.montant, 0);
+          const mntSencsu = prestations.reduce((sum, p) => sum + p.montantSencsu, 0);
+          const mntBeneficiaire = prestations.reduce((sum, p) => sum + p.montantBeneficiaire, 0);
 
           return {
             id: d.id,
@@ -1240,6 +1250,8 @@ export class SrGestionService {
             tauxCouverture: d.tauxCouverture,
             statutDossier: d.statut || 'COMPLET',
             montantTotal: mntTotal,
+            montantSencsu: mntSencsu,
+            montantBeneficiaire: mntBeneficiaire,
             statutLigne: 'CONFORME',
             prestations,
             pieces: Array.isArray(d.pieces) ? d.pieces : [],
@@ -1265,26 +1277,34 @@ export class SrGestionService {
 
         const patients = Object.entries(groups).map(([key, lines]) => {
           const first = lines[0];
-          const prestations = lines.map((l, lIdx) => ({
-            id: l.prestationId || `${key}-l${lIdx}`,
-            ligneIndex: fs.lignes?.indexOf(l) ?? -1,
-            dossierId: key,
-            designation: l.designation,
-            codeActe: l.codeActe || '',
-            datePriseEnCharge: l.datePriseEnCharge || '',
-            heurePriseEnCharge: l.heurePriseEnCharge || '',
-            quantite: l.quantite || 1,
-            prixUnitaire: l.prixUnitaire || 0,
-            montant: l.montant || ((l.quantite || 1) * (l.prixUnitaire || 0)),
-            montantSencsu: l.montantSencsu || Math.round((l.montant || 0) * 0.8),
-            montantBeneficiaire: l.montantBeneficiaire || Math.round((l.montant || 0) * 0.2),
-            statutLigne: l.statutLigne || 'EN_ATTENTE',
-            motifRejet: l.motifRejet,
-            controleRegionLe: l.controleRegionLe,
-            controleRegionPar: l.controleRegionPar
-          }));
+          const taux = tauxSencsuPoste(fs.regime, (first as any).categorieCarte);
+          const prestations = lines.map((l, lIdx) => {
+            const montant = l.montant || ((l.quantite || 1) * (l.prixUnitaire || 0));
+            const montantSencsu = l.montantSencsu ?? Math.round(montant * taux);
+            const montantBeneficiaire = l.montantBeneficiaire ?? Math.max(0, montant - montantSencsu);
+            return {
+              id: l.prestationId || `${key}-l${lIdx}`,
+              ligneIndex: fs.lignes?.indexOf(l) ?? -1,
+              dossierId: key,
+              designation: l.designation,
+              codeActe: l.codeActe || '',
+              datePriseEnCharge: l.datePriseEnCharge || '',
+              heurePriseEnCharge: l.heurePriseEnCharge || '',
+              quantite: l.quantite || 1,
+              prixUnitaire: l.prixUnitaire || 0,
+              montant,
+              montantSencsu,
+              montantBeneficiaire,
+              statutLigne: l.statutLigne || 'EN_ATTENTE',
+              motifRejet: l.motifRejet,
+              controleRegionLe: l.controleRegionLe,
+              controleRegionPar: l.controleRegionPar
+            };
+          });
 
           const mntTotal = prestations.reduce((sum, p) => sum + p.montant, 0);
+          const mntSencsu = prestations.reduce((sum, p) => sum + p.montantSencsu, 0);
+          const mntBeneficiaire = prestations.reduce((sum, p) => sum + p.montantBeneficiaire, 0);
 
           return {
             id: key,
@@ -1306,6 +1326,8 @@ export class SrGestionService {
             verificationCarte: first.verificationCarte || '',
             statutDossier: 'A_COMPLETER',
             montantTotal: mntTotal,
+            montantSencsu: mntSencsu,
+            montantBeneficiaire: mntBeneficiaire,
             statutLigne: 'CONFORME',
             prestations,
             pieces: [],
@@ -1332,23 +1354,30 @@ export class SrGestionService {
         return Object.entries(groups).map(([key, lines]) => {
           const first = lines[0];
           const nomPrenom = (first.patientNomPrenom || '').split(' ');
-          const prestations = lines.map((l, lIdx) => ({
-            id: `${key}-l${lIdx}`,
-            ligneIndex: fp.lignes?.indexOf(l) ?? -1,
-            dossierId: key,
-            designation: l.medicament || '',
-            codeActe: l.codeProduit || `MED-${lIdx + 1}`,
-            datePriseEnCharge: '',
-            quantite: l.quantite || 1,
-            prixUnitaire: l.prixUnitaire || 0,
-            montant: l.montant || ((l.quantite || 1) * (l.prixUnitaire || 0)),
-            montantSencsu: Math.round((l.montant || 0) * 0.8),
-            montantBeneficiaire: Math.round((l.montant || 0) * 0.2),
-            statutLigne: String(l.statutLigne || 'EN_ATTENTE'),
-            motifRejet: l.motifRejet
-          }));
+          const prestations = lines.map((l, lIdx) => {
+            const montant = l.montant || ((l.quantite || 1) * (l.prixUnitaire || 0));
+            const montantSencsu = Math.round(montant * 0.5);
+            const montantBeneficiaire = Math.max(0, montant - montantSencsu);
+            return {
+              id: `${key}-l${lIdx}`,
+              ligneIndex: fp.lignes?.indexOf(l) ?? -1,
+              dossierId: key,
+              designation: l.medicament || '',
+              codeActe: l.codeProduit || `MED-${lIdx + 1}`,
+              datePriseEnCharge: '',
+              quantite: l.quantite || 1,
+              prixUnitaire: l.prixUnitaire || 0,
+              montant,
+              montantSencsu,
+              montantBeneficiaire,
+              statutLigne: String(l.statutLigne || 'EN_ATTENTE'),
+              motifRejet: l.motifRejet
+            };
+          });
 
           const mntTotal = prestations.reduce((sum, p) => sum + p.montant, 0);
+          const mntSencsu = prestations.reduce((sum, p) => sum + p.montantSencsu, 0);
+          const mntBeneficiaire = prestations.reduce((sum, p) => sum + p.montantBeneficiaire, 0);
 
           const pieces = [
             ...(lines.some(l => !!l.ticketCaisse) ? ['TICKET_CAISSE'] : []),
@@ -1372,6 +1401,8 @@ export class SrGestionService {
             datePriseEnCharge: '',
             statutDossier: pieces.length ? 'COMPLET' : 'A_COMPLETER',
             montantTotal: mntTotal,
+            montantSencsu: mntSencsu,
+            montantBeneficiaire: mntBeneficiaire,
             statutLigne: 'CONFORME',
             prestations,
             pieces,
@@ -1532,7 +1563,13 @@ export class SrGestionService {
     const basePatients = state[facture.id]?.customPatients || this.getPatientsPourFacture(facture);
     const restants = basePatients.filter((p: any) => p.id !== patient.id);
     const totalFacture = restants.reduce((sum: number, p: any) => sum + (p.montantTotal || 0), 0);
-    const totalSencsu = Math.round(totalFacture * 0.8);
+    const totalSencsu = restants.reduce((sum: number, p: any) => {
+      if (typeof p.montantSencsu === 'number') return sum + p.montantSencsu;
+      const tauxPatient = facture.typeEtablissement === 'PHARMACIE'
+        ? 0.5
+        : tauxSencsuPoste(facture.regime as Regime, p.categorieCarte);
+      return sum + Math.round((p.montantTotal || 0) * tauxPatient);
+    }, 0);
     const nbBen = restants.filter((p: any) => (p.prestations || []).length > 0).length || restants.length;
 
     state[facture.id] = {
