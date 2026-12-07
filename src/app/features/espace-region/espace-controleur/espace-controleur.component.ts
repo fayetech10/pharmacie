@@ -201,7 +201,7 @@ export class EspaceControleurComponent implements OnInit, OnDestroy {
     this.loading = true;
     // Ne pas convertir une erreur de lecture API en liste vide : pour le compte
     // contrôleur, la liste vient directement des factures qui lui sont assignées.
-    this.srService.getToutesFacturesResumes(false, false, true).subscribe({
+    this.srService.getToutesFacturesResumes(false, true, true).subscribe({
       next: all => {
         const monId = this.controleurAffiche.id;
         const monNom = this.controleurAffiche.nom.trim().toLowerCase();
@@ -332,7 +332,7 @@ export class EspaceControleurComponent implements OnInit, OnDestroy {
     this.factureEnControle = null;
     this.patientSelectionne = null;
     this.factureDetailEnChargementId = null;
-    this.recalculerFacturesAffectees();
+    this.chargerFacturesAssignees();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 

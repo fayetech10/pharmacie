@@ -478,8 +478,8 @@ export class SrGestionService {
     rechargerFactures = false,
     propagerErreurFacturesStructure = false
   ): Observable<FactureAssigneeResume[]> {
-    const facturesStructures$ = this.structureService.getFactures();
-    const facturesPharmacies$ = this.factureService.getAll();
+    const facturesStructures$ = this.structureService.getFactures({ fresh: rechargerFactures });
+    const facturesPharmacies$ = this.factureService.getAll({ fresh: rechargerFactures });
     return forkJoin({
       facturesStructures: rechargerFactures || propagerErreurFacturesStructure
         ? facturesStructures$ : facturesStructures$.pipe(catchError(() => of([]))),
