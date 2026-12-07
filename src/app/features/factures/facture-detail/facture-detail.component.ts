@@ -20,7 +20,8 @@ import { EtatListe, EtatListeService } from '../../../shared/pagination/etat-lis
 import {
   PatientPharmacie, lignesPatientsPharmacie, patientPharmacieCorrespond, patientsFacturePharmacie
 } from '../facture-patients';
-import { finDuMoisAtteinte, libelleEnvoiPossible } from '../../../core/utils/fin-de-mois';
+import { finDuMoisAtteinte, libelleEnvoiPossible } from '../../../core/utils/fin-de-mois';
+import { telechargerFichier } from '../../../core/utils/telechargement';
 
 /**
  * Détail d'une facture de pharmacie : en-tête, circuit de validation, totaux, puis la liste
@@ -163,12 +164,7 @@ export class FactureDetailComponent implements OnInit {
   exportPdf() {
     this.factureService.exportFacturePdf(this.facture.id).subscribe({
       next: (blob: Blob) => {
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `Facture_${this.getMonthName(this.facture.mois)}_${this.facture.annee}.pdf`;
-        a.click();
-        window.URL.revokeObjectURL(url);
+        telechargerFichier(blob, `Facture_${this.getMonthName(this.facture.mois)}_${this.facture.annee}.pdf`);
         this.snackBar.open('Export PDF réussi', 'Fermer', { duration: 3000 });
       },
       error: (err: any) => this.showError(err)
@@ -178,12 +174,7 @@ export class FactureDetailComponent implements OnInit {
   exportExcel() {
     this.factureService.exportFactureExcel(this.facture.id).subscribe({
       next: (blob: Blob) => {
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `Facture_${this.getMonthName(this.facture.mois)}_${this.facture.annee}.xlsx`;
-        a.click();
-        window.URL.revokeObjectURL(url);
+        telechargerFichier(blob, `Facture_${this.getMonthName(this.facture.mois)}_${this.facture.annee}.xlsx`);
         this.snackBar.open('Export Excel réussi', 'Fermer', { duration: 3000 });
       },
       error: (err: any) => this.showError(err)
@@ -308,6 +299,22 @@ export class FactureDetailComponent implements OnInit {
           next: (f: Facture) => {
             this.setFacture(f);
             this.snackBar.open('Facture renvoyée à la pharmacie avec succès', 'Fermer', { duration: 3000 });
+          },
+          error: (e: any) => this.showError(e)
+        });
+      }
+    );
+  }
+
+  transmettreAuCentral() {
+    this.openConfirm(
+      'Transmettre au niveau central',
+      'Transmettre cette facture validée au niveau central ? Elle apparaîtra dans ses factures reçues.',
+      () => {
+        this.factureService.transmettreAuCentral(this.facture.id).subscribe({
+          next: (f: Facture) => {
+            this.setFacture(f);
+            this.snackBar.open('Facture transmise au niveau central', 'Fermer', { duration: 3000 });
           },
           error: (e: any) => this.showError(e)
         });

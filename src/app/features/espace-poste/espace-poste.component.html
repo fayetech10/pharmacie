@@ -56,9 +56,50 @@
   </div>
 </div>
 
+<!-- Rappel plein écran des factures prêtes à être envoyées par le poste. -->
+<div *ngIf="rappelFactureActif === 'ENVOI'"
+     class="fixed inset-0 z-[1000] flex items-center justify-center overflow-y-auto bg-slate-950/80 px-4 py-6 backdrop-blur-sm"
+     role="dialog" aria-modal="true" aria-labelledby="rappel-envoi-facture-titre">
+  <section class="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl sm:p-8">
+    <div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-amber-50 text-amber-700">
+      <mat-icon class="!h-9 !w-9 !text-4xl">send</mat-icon>
+    </div>
+    <h2 id="rappel-envoi-facture-titre" class="m-0 text-center text-2xl font-bold text-slate-900">
+      {{ facturesAEnvoyer.length === 1 ? 'Une facture attend votre envoi' : 'Des factures attendent votre envoi' }}
+    </h2>
+    <p class="mx-auto mt-3 max-w-lg text-center text-sm leading-6 text-slate-600">
+      Ces factures de mois clôturés sont prêtes à être transmises. Ouvrez chaque facture pour vérifier les informations et confirmer son envoi.
+    </p>
+
+    <div class="mt-6 max-h-[50vh] space-y-3 overflow-y-auto">
+      <article *ngFor="let facture of facturesAEnvoyer"
+               class="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50/70 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div class="min-w-0">
+          <div class="font-semibold text-slate-900">{{ libelleRegime(facture.regime) }}</div>
+          <div class="mt-0.5 text-sm text-slate-600">
+            {{ moisNoms[facture.mois] }} {{ facture.annee }} · {{ facture.lignes.length }} prestation(s)
+          </div>
+          <div class="mt-1 text-xs font-medium text-slate-600">
+            Part SEN-CSU : {{ (facture.montantTotalSencsu || 0) | number:'1.0-0':'fr' }} F
+          </div>
+        </div>
+        <button type="button" (click)="ouvrirFacturePourEnvoi(facture)"
+                class="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-amber-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-amber-800">
+          <mat-icon>open_in_new</mat-icon> Ouvrir pour envoyer
+        </button>
+      </article>
+    </div>
+
+    <button type="button" (click)="fermerRappelEnvoi()"
+            class="mt-5 w-full rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+      Plus tard
+    </button>
+  </section>
+</div>
+
 <!-- Rappel prioritaire après connexion : la liste nominative est disponible uniquement
      après validation de la facture par le contrôleur. -->
-<div *ngIf="facturesValideesAtelecharger.length"
+<div *ngIf="rappelFactureActif === 'TELECHARGEMENT' && facturesValideesAtelecharger.length"
      class="fixed inset-0 z-[1000] flex items-center justify-center overflow-y-auto bg-slate-950/80 px-4 py-6 backdrop-blur-sm"
      role="dialog" aria-modal="true" aria-labelledby="rappel-facture-titre">
   <section class="w-full max-w-xl rounded-2xl bg-white p-6 shadow-2xl sm:p-8">

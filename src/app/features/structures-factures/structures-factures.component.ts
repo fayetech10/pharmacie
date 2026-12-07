@@ -72,7 +72,7 @@ export class StructuresFacturesComponent implements OnInit {
   // Filtres (appliqués aux deux niveaux)
   filterYear = 0;
   filterStatut = '';
-  readonly statuts = ['ENVOYEE', 'VALIDEE_SR', 'VALIDEE_NC', 'REJETEE_SR', 'REJETEE_NC', 'PAYEE'];
+  readonly statuts = ['ENVOYEE', 'VALIDEE_SR', 'ENVOYEE_NC', 'VALIDEE_NC', 'REJETEE_SR', 'REJETEE_NC', 'PAYEE'];
 
   constructor(
     private structureService: StructureService,

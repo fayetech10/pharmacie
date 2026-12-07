@@ -1,4 +1,5 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
+import { ConfirmService } from '../../../core/services/confirm.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
@@ -20,6 +21,7 @@ import { PageHeaderComponent } from '../../../shared/page-header/page-header.com
   templateUrl: './constats-bcsu.component.html'
 })
 export class ConstatsBcsuComponent implements OnInit {
+  private confirmService = inject(ConfirmService);
   readonly regimeLabels = REGIME_LABELS;
   readonly regimeOptions = REGIME_OPTIONS;
 
@@ -101,7 +103,13 @@ export class ConstatsBcsuComponent implements OnInit {
   }
 
   supprimer(c: Constat) {
-    if (!confirm('Supprimer définitivement ce constat ?')) return;
+    this.confirmService.ask({
+      title: 'Supprimer le constat',
+      message: 'Supprimer définitivement ce constat ? Cette action est irréversible.',
+      confirmText: 'Supprimer',
+      danger: true
+    }).subscribe(ok => {
+    if (!ok) return;
     this.bcsuService.deleteConstat(c.id).subscribe({
       next: () => {
         this.constats = this.constats.filter(x => x.id !== c.id);
@@ -110,6 +118,7 @@ export class ConstatsBcsuComponent implements OnInit {
       error: (err) => {
         this.snackBar.open('Erreur : ' + (err.error?.message || err.message), 'Fermer', { duration: 5000 });
       }
+    });
     });
   }
 }

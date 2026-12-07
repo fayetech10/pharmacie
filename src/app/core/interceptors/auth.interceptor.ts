@@ -64,8 +64,8 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       // Session ouverte hors ligne dont le jeton a expiré : le serveur la refuse. On ne
       // déconnecte pas (l'agent perdrait le patient en cours de saisie) : on lui demande de
       // se reconnecter, sur place, et ses saisies partent ensuite.
-      if ((error.status === 401 || error.status === 403) && authService.estSessionHorsLigne()
-          && authService.isSessionExpired()) {
+      if (authService.estSessionHorsLigne()
+          && (error.status === 401 || (error.status === 403 && authService.isSessionExpired()))) {
         authService.signalerReconnexionRequise();
         return throwError(() => error);
       }

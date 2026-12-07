@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpContext } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
 import { Observable, of, concat, EMPTY, asapScheduler } from 'rxjs';
 import { tap, catchError, distinctUntilChanged, observeOn, shareReplay, finalize, timeout } from 'rxjs/operators';
@@ -61,11 +61,16 @@ export class ApiService {
    * @param opts.arrierePlan ne retient pas l'affichage de la page (compteurs, contenus qui ont
    *   leur propre indicateur de chargement) — voir `ARRIERE_PLAN`.
    */
-  get<T>(path: string, opts?: { skipLoading?: boolean; cacheFirst?: boolean; arrierePlan?: boolean; fresh?: boolean; params?: any }): Observable<T> {
+  get<T>(path: string, opts?: { skipLoading?: boolean; cacheFirst?: boolean; arrierePlan?: boolean; fresh?: boolean; params?: HttpParams | Record<string, string | number | boolean> }): Observable<T> {
     this.purgerCacheExpire();
     let url = `${this.baseUrl}${path}`;
     if (opts?.params) {
-      url += (url.includes('?') ? '&' : '?') + opts.params.toString();
+      const qs = opts.params instanceof HttpParams
+        ? opts.params.toString()
+        : new HttpParams({ fromObject: opts.params }).toString();
+      if (qs) {
+        url += (url.includes('?') ? '&' : '?') + qs;
+      }
     }
     const maxAge = opts?.cacheFirst ? EXPIRATION_CACHE_FIRST_MS : EXPIRATION_CACHE_MS;
     let entree = opts?.fresh ? undefined : this.cache.get(url);

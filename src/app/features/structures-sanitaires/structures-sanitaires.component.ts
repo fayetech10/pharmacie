@@ -30,7 +30,8 @@ function normaliser(s: string | null | undefined): string {
 /** Valeur du filtre district désignant les structures sans district (hors de toute consolidation). */
 const SANS_DISTRICT = '__sans_district__';
 
-import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
+import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
+import { telechargerFichier } from '../../core/utils/telechargement';
 
 @Component({
   selector: 'app-structures-sanitaires',
@@ -260,12 +261,15 @@ export class StructuresSanitairesComponent implements OnInit {
 
 
   loading = true;
+  /** Échec du chargement : distinct de « aucune structure enregistrée ». */
+  erreurChargement = false;
 
   load() {
     this.loading = true;
+    this.erreurChargement = false;
     this.structureService.getStructures().subscribe({
-      next: s => { this.structures = s; this.loading = false; this.rafraichirFiltres(); },
-      error: () => this.loading = false
+      next: s => { this.structures = s || []; this.loading = false; this.rafraichirFiltres(); },
+      error: () => { this.loading = false; this.erreurChargement = true; }
     });
   }
 
@@ -518,12 +522,7 @@ export class StructuresSanitairesComponent implements OnInit {
   telechargerModeleImport() {
     this.structureService.downloadModeleImportPostes().subscribe({
       next: (blob: Blob) => {
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'modele_import_postes_sante.xlsx';
-        a.click();
-        window.URL.revokeObjectURL(url);
+        telechargerFichier(blob, 'modele_import_postes_sante.xlsx');
       },
       error: (err) => this.snackBar.open('Erreur : ' + (err.error?.message || err.message), 'Fermer', { duration: 5000, panelClass: 'error-snackbar' })
     });
@@ -549,12 +548,7 @@ export class StructuresSanitairesComponent implements OnInit {
     this.structureService.exportIdentifiantsPdf(this.structuresFiltrees.map(s => s.id)).subscribe({
       next: (blob: Blob) => {
         this.exportEnCours = false;
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = nomFichier;
-        a.click();
-        window.URL.revokeObjectURL(url);
+        telechargerFichier(blob, nomFichier);
         this.snackBar.open(`PDF des identifiants : ${this.structuresFiltrees.length} structure(s)`, 'Fermer', { duration: 2500 });
       },
       error: (err) => {

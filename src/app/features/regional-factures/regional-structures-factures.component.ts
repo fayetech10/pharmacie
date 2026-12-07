@@ -1,4 +1,5 @@
 import { Component, ElementRef, Input, OnChanges, OnInit, SimpleChanges, ViewChild } from '@angular/core';
+import { anneesDisponibles } from '../../core/utils/annees';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -16,7 +17,8 @@ import { apparenceStatut } from '../../core/models/statuts';
 import { PaginationComponent } from '../../shared/pagination/pagination.component';
 import { PaginerPipe } from '../../shared/pagination/paginer.pipe';
 import { AvancementPointageComponent } from '../../shared/avancement-pointage/avancement-pointage.component';
-import { nombrePatients } from '../espace-poste/poste-facturation';
+import { nombrePatients } from '../espace-poste/poste-facturation';
+import { telechargerFichier } from '../../core/utils/telechargement';
 /** Ligne du niveau 1 : une structure sanitaire (EPS ou CS) avec ses volumes. */
 interface StructureRow {
   structure: StructureSanitaire;
@@ -97,7 +99,7 @@ export class RegionalStructuresFacturesComponent implements OnInit, OnChanges {
   readonly filtresStatut: { key: FiltreStatutKey; label: string; statuts: string[] }[] = [
     { key: 'TOUS',      label: 'Toutes',    statuts: [] },
     { key: 'A_TRAITER', label: 'À traiter', statuts: ['ENVOYEE'] },
-    { key: 'VALIDEES',  label: 'Validées',  statuts: ['VALIDEE_SR', 'VALIDEE_NC'] },
+    { key: 'VALIDEES',  label: 'Validées',  statuts: ['VALIDEE_SR', 'ENVOYEE_NC', 'VALIDEE_NC'] },
     { key: 'REJETEES',  label: 'Rejetées',  statuts: ['REJETEE_SR', 'REJETEE_NC', 'REJETEE_CS'] },
     { key: 'PAYEES',    label: 'Payées',    statuts: ['PAYEE'] }
   ];
@@ -114,7 +116,7 @@ export class RegionalStructuresFacturesComponent implements OnInit, OnChanges {
   filterMois = 0;
   filterAnnee = 0;
   filterRegime = '';
-  anneesDispo: number[] = [2023, 2024, 2025, 2026, 2027];
+  anneesDispo: number[] = anneesDisponibles(2023, 'asc', 1);
 
   constructor(
     private structureService: StructureService,
@@ -440,11 +442,6 @@ export class RegionalStructuresFacturesComponent implements OnInit, OnChanges {
   }
 
   private downloadBlob(blob: Blob, filename: string) {
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    a.click();
-    window.URL.revokeObjectURL(url);
+    telechargerFichier(blob, filename);
   }
 }

@@ -17,7 +17,7 @@
 
   <div class="filter-strip">
     <select class="filter-field h-10 px-3 rounded-lg border border-border bg-field-bg text-[14px]"
-            [(ngModel)]="filtreRegion" (change)="charger()" [disabled]="!!regionImposee">
+            [(ngModel)]="filtreRegion" (ngModelChange)="charger()" [disabled]="!!regionImposee">
       <option value="">Toutes les régions</option>
       <option *ngFor="let r of regions" [value]="r.id">{{ r.nom }}</option>
     </select>

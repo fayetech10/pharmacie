@@ -28,10 +28,14 @@ export class UserService {
     );
   }
 
+  /**
+   * Création : directement par le cœur (/users), seul à appliquer la règle de l'écran — ni
+   * email ni mot de passe saisis, identifiant « prénom.nom » (ou service_regional_xx) généré.
+   * Le service d'identité exige un email : la création y échouait toujours (400) avant d'être
+   * rejouée ici, et un refus légitime (doublon…) était lui aussi rejoué sans être montré.
+   */
   create(user: any): Observable<{ utilisateur: User; motDePasseTemporaire: string }> {
-    return this.api.post<{ utilisateur: User; motDePasseTemporaire: string }>('/utilisateurs', user).pipe(
-      catchError(() => this.api.post<{ utilisateur: User; motDePasseTemporaire: string }>('/users', user))
-    );
+    return this.api.post<{ utilisateur: User; motDePasseTemporaire: string }>('/users', user);
   }
 
   update(id: string, user: any): Observable<User> {

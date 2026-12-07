@@ -114,6 +114,11 @@ export class FactureService {
     return this.api.post<Facture>(`/factures/${id}/renvoyer-pharmacie`, {}).pipe(this.notify());
   }
 
+  /** Service Régional : transmission au niveau central (VALIDEE_SR → ENVOYEE_NC). */
+  transmettreAuCentral(id: string): Observable<Facture> {
+    return this.api.post<Facture>(`/factures/${id}/transmettre-central`, {}).pipe(this.notify());
+  }
+
   renvoyerAuCentral(id: string): Observable<Facture> {
     return this.api.post<Facture>(`/factures/${id}/renvoyer-central`, {}).pipe(this.notify());
   }

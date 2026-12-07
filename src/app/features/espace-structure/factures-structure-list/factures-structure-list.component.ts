@@ -1,4 +1,5 @@
 import { Component, OnInit, ViewChild, ElementRef, DestroyRef, inject, Input } from '@angular/core';
+import { anneesDisponibles } from '../../../core/utils/annees';
 import { SkeletonListComponent } from '../../../shared/skeleton-list/skeleton-list.component';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
@@ -44,7 +45,8 @@ import { finDuMoisAtteinte } from '../../../core/utils/fin-de-mois';
 
 import { PaginationComponent } from '../../../shared/pagination/pagination.component';
 import { PaginerPipe } from '../../../shared/pagination/paginer.pipe';
-import { PageHeaderComponent } from '../../../shared/page-header/page-header.component';
+import { PageHeaderComponent } from '../../../shared/page-header/page-header.component';
+import { telechargerFichier } from '../../../core/utils/telechargement';
 
 @Component({
   selector: 'app-factures-structure-list',
@@ -69,7 +71,7 @@ export class FacturesStructureListComponent implements OnInit {
   filterMois = 0;
   filterAnnee = 0;
   filterRegime = '';
-  anneesDispo: number[] = [2023, 2024, 2025, 2026, 2027];
+  anneesDispo: number[] = anneesDisponibles(2023, 'asc', 1);
   
   constructor(
     private router: Router,
@@ -206,12 +208,7 @@ export class FacturesStructureListComponent implements OnInit {
     this.structureService.exportGroupeExcel(structureId, group.regime, group.mois, group.annee).subscribe({
       next: (blob: Blob) => {
         this.exporting = null;
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `Factures_${group.regime}_${group.mois}_${group.annee}.xlsx`;
-        a.click();
-        window.URL.revokeObjectURL(url);
+        telechargerFichier(blob, `Factures_${group.regime}_${group.mois}_${group.annee}.xlsx`);
       },
       error: (err) => {
         this.exporting = null;
@@ -229,12 +226,7 @@ export class FacturesStructureListComponent implements OnInit {
     this.structureService.exportGroupePdf(structureId, group.regime, group.mois, group.annee).subscribe({
       next: (blob: Blob) => {
         this.exporting = null;
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `Factures_${group.regime}_${group.mois}_${group.annee}.pdf`;
-        a.click();
-        window.URL.revokeObjectURL(url);
+        telechargerFichier(blob, `Factures_${group.regime}_${group.mois}_${group.annee}.pdf`);
       },
       error: (err) => {
         this.exporting = null;

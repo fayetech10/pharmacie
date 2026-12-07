@@ -1,8 +1,221 @@
 :host {
   display: block;
+  /* Appui : courbe de sortie franche, le retour d'appui doit être immédiat. */
+  --appui: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-/* ── KPI Cards ──────────────────────────────────────────────── */
+/* ── Éléments pressables ─────────────────────────────────────────
+   Tout ce qui se clique ici est un vrai <button> : clavier, lecteur d'écran et focus visibles
+   gratuitement. On remet à zéro le style natif du navigateur (preflight Tailwind coupé). */
+button.tache,
+button.kpi-card,
+button.regime-card,
+button.ligne-action,
+button.niveau {
+  width: 100%;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Transitions ciblées (jamais `all`) : l'appui en transform, le reste en couleur/ombre. */
+.pressable {
+  transition:
+    transform 160ms var(--appui),
+    box-shadow 200ms ease,
+    border-color 200ms ease,
+    background-color 200ms ease;
+}
+
+/* Survol : seulement avec une vraie souris (pas d'état collé après un toucher sur téléphone). */
+@media (hover: hover) and (pointer: fine) {
+  .carte-levee:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+    border-color: var(--primary);
+  }
+  .ligne-action:hover,
+  .niveau:hover {
+    background: var(--field-bg);
+  }
+  .ligne-structure:hover {
+    background: var(--primary-light);
+  }
+  .pressable:hover .chevron {
+    color: var(--primary);
+    transform: translateX(2px);
+  }
+  .bouton-icone:hover:not(:disabled) {
+    background: var(--field-bg);
+    color: var(--text-primary);
+  }
+  .bouton-principal:hover {
+    background: var(--primary-hover);
+  }
+  .lien-action:hover {
+    text-decoration: underline;
+  }
+}
+
+/* Appui : léger enfoncement, l'interface confirme qu'elle a entendu (déclaré après le survol). */
+.pressable:active:not(:disabled) {
+  transform: scale(0.97);
+}
+/* Grandes surfaces : enfoncement plus discret (même spécificité, déclaré après). */
+.carte-levee:active:not(:disabled),
+.ligne-action:active:not(:disabled),
+.niveau:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.chevron {
+  flex-shrink: 0;
+  width: 18px !important;
+  height: 18px !important;
+  font-size: 18px !important;
+  color: var(--text-muted);
+  transition: transform 160ms var(--appui), color 160ms ease;
+}
+
+/* ── En-tête ─────────────────────────────────────────────────── */
+.selecteur {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.selecteur select {
+  height: 36px;
+  padding: 0 30px 0 12px;
+  border: 1px solid var(--border-cadre);
+  border-radius: 10px;
+  background: var(--card-bg);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  appearance: none;
+}
+.selecteur select:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.selecteur mat-icon {
+  position: absolute;
+  right: 8px;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.bouton-icone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border-cadre);
+  border-radius: 10px;
+  background: var(--card-bg);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.bouton-icone:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.bouton-icone mat-icon {
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+}
+
+.bouton-principal {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  margin: 0;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--primary);
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+}
+.bouton-principal mat-icon {
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+}
+
+.lien-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  margin: 0;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.lien-action mat-icon {
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+}
+
+/* ── File de travail ─────────────────────────────────────────── */
+.tache {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px;
+  border: 1px solid var(--border-cadre);
+  border-radius: var(--radius-lg);
+  background: var(--card-bg);
+  box-shadow: var(--shadow-sm);
+}
+.tache__nombre {
+  display: block;
+  margin-top: 8px;
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+/* Rien à faire : la carte se met en retrait, l'œil va vers ce qui reste. */
+.tache--vide {
+  box-shadow: none;
+}
+.tache--vide .tache__nombre {
+  color: var(--text-muted);
+}
+
+/* Cascade : la vue d'ensemble suit la file de travail, sans l'attendre (même durée, départ décalé). */
+.zone-indicateurs > * {
+  animation-delay: calc(70ms + var(--rang, 0) * 25ms);
+}
+
+/* ── Indicateurs ─────────────────────────────────────────────── */
 .kpi-card {
   display: flex;
   flex-direction: column;
@@ -12,12 +225,6 @@
   border-radius: var(--radius-lg);
   background: var(--card-bg);
   box-shadow: var(--shadow-sm);
-  transition: box-shadow 0.18s ease, border-color 0.18s ease;
-}
-
-.kpi-card:hover {
-  box-shadow: var(--shadow-md);
-  border-color: var(--border-strong);
 }
 
 .kpi-card__header {
@@ -30,26 +237,31 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
   flex-shrink: 0;
+}
+.kpi-card__icon-wrap mat-icon {
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
 }
 
 .kpi-icon--emerald { background: var(--primary-light); color: var(--primary); }
 .kpi-icon--blue    { background: var(--info-light); color: var(--info); }
 .kpi-icon--amber   { background: var(--warning-light); color: var(--warning); }
-.kpi-icon--rose    { background: var(--warn-light); color: var(--warn); }
 
 .kpi-card__label {
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--text-secondary);
   line-height: 1.3;
 }
 
 .kpi-card__value {
-  font-size: 20px;
+  display: block;
+  font-size: 22px;
   font-weight: 700;
   color: var(--text-primary);
   line-height: 1.2;
@@ -60,43 +272,46 @@
 .kpi-card__sub {
   display: flex;
   align-items: center;
-  min-height: 20px;
+  min-height: 22px;
 }
 
-/* Pills dans les KPI */
 .kpi-pill {
   display: inline-flex;
   align-items: center;
+  gap: 3px;
   padding: 2px 8px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .kpi-pill--neutral { background: var(--field-bg); color: var(--text-secondary); }
 .kpi-pill--blue    { background: var(--info-light); color: var(--info); }
 .kpi-pill--emerald { background: var(--primary-light); color: var(--primary); }
+.kpi-pill--rose    { background: var(--warn-light); color: var(--warn); }
 
-.kpi-action-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--warning-border);
-  background: var(--warning-light);
-  color: var(--warning);
-  font-size: 11.5px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.15s ease;
+/* ── Barres de progression ───────────────────────────────────────
+   Le remplissage s'étire en transform (scaleX) plutôt qu'en largeur : pas de recalcul de mise
+   en page, fluide même sur un téléphone modeste. */
+.barre {
+  display: block;
+  height: 6px;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--border-light);
+}
+.barre__remplissage {
+  display: block;
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform 300ms var(--appui);
 }
 
-.kpi-action-btn:hover {
-  background: #FDE68A;
-}
-
-/* ── Dashboard Cards (sections) ─────────────────────────────── */
+/* ── Sections ────────────────────────────────────────────────── */
 .dashboard-card {
   padding: 20px;
   border: 1px solid var(--border-cadre);
@@ -117,7 +332,7 @@
 
 .dashboard-card__title {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 15px;
   font-weight: 700;
   color: var(--text-primary);
   line-height: 1.3;
@@ -125,23 +340,101 @@
 
 .dashboard-card__subtitle {
   margin: 2px 0 0;
-  font-size: 11.5px;
+  font-size: 12.5px;
   color: var(--text-muted);
   font-weight: 500;
 }
 
-/* ── Cartes Régimes ─────────────────────────────────────────── */
+.etat-vide {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  padding: 24px 12px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.etat-vide mat-icon {
+  width: 32px;
+  height: 32px;
+  font-size: 32px;
+  color: var(--border-light);
+}
+
+/* ── Régimes ─────────────────────────────────────────────────── */
 .regime-card {
-  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--border-cadre);
+  border-radius: var(--radius-lg);
+  background: var(--card-bg);
+  box-shadow: var(--shadow-sm);
 }
 
-.regime-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 16px -2px rgba(4, 120, 87, 0.1);
-  border-color: #047857 !important;
+/* ── Lignes cliquables (statuts, prestataires, districts, structures) ── */
+.ligne-action {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
 }
 
-/* Scrollbar raffinée pour listes */
+.niveau {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-light);
+  border-radius: 12px;
+  background: var(--card-bg);
+}
+
+.entete-colonne {
+  padding-top: 10px;
+  padding-bottom: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.ligne-structure {
+  border-top: 1px solid var(--border-light);
+  cursor: pointer;
+  transition: background-color 160ms ease;
+}
+.ligne-structure:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+/* Scrollbar discrète pour les listes longues */
 .custom-scroll::-webkit-scrollbar { width: 4px; }
 .custom-scroll::-webkit-scrollbar-track { background: transparent; }
 .custom-scroll::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 4px; }
+
+/* Animations réduites : plus de déplacement, les changements d'état restent lisibles. */
+@media (prefers-reduced-motion: reduce) {
+  .pressable,
+  .chevron,
+  .barre__remplissage {
+    transition: none;
+  }
+  .pressable:active:not(:disabled),
+  .carte-levee:hover,
+  .carte-levee:active:not(:disabled),
+  .ligne-action:active:not(:disabled),
+  .niveau:active:not(:disabled),
+  .pressable:hover .chevron {
+    transform: none;
+  }
+}

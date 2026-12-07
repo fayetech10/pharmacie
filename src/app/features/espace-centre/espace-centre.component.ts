@@ -98,7 +98,7 @@ export class EspaceCentreComponent implements OnInit {
       next: (mesFactures: FactureStructure[]) => {
         const listCentre = mesFactures || [];
         this.stats.facturesCentreTotal = listCentre.length;
-        this.stats.facturesValideesSr = listCentre.filter((f: FactureStructure) => f.statut === 'VALIDEE_SR' || f.statut === 'VALIDEE_NC' || f.statut === 'PAYEE').length;
+        this.stats.facturesValideesSr = listCentre.filter((f: FactureStructure) => ['VALIDEE_SR', 'ENVOYEE_NC', 'VALIDEE_NC', 'PAYEE'].includes(f.statut)).length;
         this.stats.montantGlobalCsu = listCentre.reduce((sum: number, f: FactureStructure) => sum + (f.montantTotalSencsu || 0), 0);
         this.derniereMiseAJour = new Date();
         this.chargementStats = false;

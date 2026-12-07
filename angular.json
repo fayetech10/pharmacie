@@ -53,7 +53,13 @@
               "tesseract.js",
               "regenerator-runtime/runtime",
               "qrcode",
-              "jsqr"
+              "jsqr",
+              "jszip",
+              "html2canvas",
+              "canvg",
+              "raf",
+              "rgbcolor",
+              "core-js"
             ]
           },
           "configurations": {

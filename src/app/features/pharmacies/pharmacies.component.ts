@@ -18,7 +18,8 @@ import { ConfirmService } from '../../core/services/confirm.service';
 
 import { PaginationComponent } from '../../shared/pagination/pagination.component';
 import { PaginerPipe } from '../../shared/pagination/paginer.pipe';
-import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
+import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
+import { telechargerFichier } from '../../core/utils/telechargement';
 
 @Component({
   selector: 'app-pharmacies',
@@ -33,6 +34,9 @@ export class PharmaciesComponent implements OnInit {
   displayedColumns: string[] = ['nom', 'adresse', 'telephone', 'regionId', 'actions'];
   dataSource: MatTableDataSource<Pharmacie> = new MatTableDataSource<Pharmacie>([]);
   pharmacies: Pharmacie[] = [];
+  /** Chargement en cours / en échec : l'état vide « aucune pharmacie » ne doit pas mentir. */
+  chargement = false;
+  erreurChargement = false;
   regions: Region[] = [];
 
   private _sort!: MatSort;
@@ -102,14 +106,23 @@ export class PharmaciesComponent implements OnInit {
   }
 
   loadRegions() {
-    this.regionService.getAll().subscribe(data => this.regions = data);
+    this.regionService.getAll().subscribe({ next: data => this.regions = data, error: () => this.regions = [] });
   }
 
   loadPharmacies() {
-    this.pharmacieService.getAll().subscribe(data => {
-      this.pharmacies = data;
-      this.dataSource.data = this.pharmacies;
-      if (this.sort) this.dataSource.sort = this.sort;
+    this.chargement = true;
+    this.erreurChargement = false;
+    this.pharmacieService.getAll().subscribe({
+      next: data => {
+        this.pharmacies = data || [];
+        this.dataSource.data = this.pharmacies;
+        if (this.sort) this.dataSource.sort = this.sort;
+        this.chargement = false;
+      },
+      error: () => {
+        this.chargement = false;
+        this.erreurChargement = true;
+      }
     });
   }
 
@@ -187,9 +200,13 @@ export class PharmaciesComponent implements OnInit {
       danger: true
     }).subscribe(ok => {
       if (!ok) return;
-      this.pharmacieService.delete(id).subscribe(() => {
-        this.snackBar.open('Pharmacie supprimée', 'Fermer', { duration: 3000 });
-        this.loadPharmacies();
+      this.pharmacieService.delete(id).subscribe({
+        next: () => {
+          this.snackBar.open('Pharmacie supprimée', 'Fermer', { duration: 3000 });
+          this.loadPharmacies();
+        },
+        error: (err: any) => this.snackBar.open('Suppression impossible : ' + (err?.error?.message || 'erreur serveur'),
+          'Fermer', { duration: 6000, panelClass: 'error-snackbar' })
       });
     });
   }
@@ -204,12 +221,7 @@ export class PharmaciesComponent implements OnInit {
   downloadModele() {
     this.pharmacieService.downloadTemplate().subscribe({
       next: (blob) => {
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'modele_import_pharmacies.xlsx';
-        a.click();
-        window.URL.revokeObjectURL(url);
+        telechargerFichier(blob, 'modele_import_pharmacies.xlsx');
       },
       error: () => {
         this.snackBar.open('Impossible de télécharger le modèle.', 'Fermer', { duration: 4000, panelClass: 'error-snackbar' });
@@ -231,12 +243,7 @@ export class PharmaciesComponent implements OnInit {
     }
     this.pharmacieService.exportIdentifiantsPdf(affichees.map(p => p.id)).subscribe({
       next: (blob) => {
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'Identifiants_pharmacies.pdf';
-        a.click();
-        window.URL.revokeObjectURL(url);
+        telechargerFichier(blob, 'Identifiants_pharmacies.pdf');
         this.snackBar.open(`PDF des identifiants : ${affichees.length} pharmacie(s)`, 'Fermer', { duration: 2500 });
       },
       error: () => {

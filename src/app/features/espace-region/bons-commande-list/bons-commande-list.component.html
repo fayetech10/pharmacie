@@ -8,7 +8,7 @@
         <span class="flex gap-2">
           <input name="numero" [(ngModel)]="searchNumero" placeholder="BC-…" autocomplete="off"
                  class="flex-1 min-w-0 h-11 px-3 rounded-lg border border-border bg-field-bg text-[14px] font-mono font-normal text-text-primary">
-          <button type="submit" class="btn btn-primary h-11" [disabled]="searching"><mat-icon>search</mat-icon></button>
+          <button aria-label="Rechercher" type="submit" class="btn btn-primary h-11" [disabled]="searching"><mat-icon>search</mat-icon></button>
           <button type="button" class="btn btn-ghost h-11" *ngIf="searchNumero" (click)="effacerRecherche()" aria-label="Effacer">
             <mat-icon>close</mat-icon>
           </button>

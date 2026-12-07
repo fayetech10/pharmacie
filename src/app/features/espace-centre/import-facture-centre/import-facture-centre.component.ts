@@ -13,6 +13,7 @@ import { StructureService } from '../../../core/services/structure.service';
 import { ConfirmService } from '../../../core/services/confirm.service';
 import { MOIS, libelleRegimePoste } from '../../espace-poste/poste-facturation';
 import { TicketsSerieComponent } from '../tickets-serie/tickets-serie.component';
+import { telechargerFichier } from '../../../core/utils/telechargement';
 
 /**
  * Import de fin de mois d'un centre de santé / EPS (spécification « Facturation CS / EPS »).
@@ -99,12 +100,7 @@ export class ImportFactureCentreComponent {
     const regime = this.regime;
     this.structureService.telechargerModeleRapprochement(regime, this.moisChoisi, this.anneeChoisie).subscribe({
       next: blob => {
-        const url = URL.createObjectURL(blob);
-        const lien = document.createElement('a');
-        lien.href = url;
-        lien.download = `import_${regime.toLowerCase()}_${this.anneeChoisie}-${String(this.moisChoisi).padStart(2, '0')}.xlsx`;
-        lien.click();
-        URL.revokeObjectURL(url);
+        telechargerFichier(blob, `import_${regime.toLowerCase()}_${this.anneeChoisie}-${String(this.moisChoisi).padStart(2, '0')}.xlsx`);
       },
       error: err => this.erreur(err)
     });

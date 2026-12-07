@@ -1,7 +1,8 @@
 <div class="fade-in">
   <app-page-header class="max-md:hidden">
     <div page-header-title>
-      <h1>Espace Central</h1>
+      <h1>{{ entete.titre }}</h1>
+      <p>{{ entete.sousTitre }}</p>
     </div>
   </app-page-header>
 
@@ -9,7 +10,8 @@
     <mat-tab label="Tableau de bord">
       <ng-template matTabContent>
         <div class="pt-2 md:pt-6">
-          <!-- admin-regions agit comme vue drill-down Région -> Pharmacies -->
+          <!-- File de travail du central, puis la vue drill-down Région → prestataires -->
+          <app-central-synthese></app-central-synthese>
           <app-admin-regions></app-admin-regions>
         </div>
       </ng-template>

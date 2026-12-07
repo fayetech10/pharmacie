@@ -3,6 +3,7 @@ import jsPDF from 'jspdf';
 import JSZip from 'jszip';
 import { FactureStructure, DossierPatient, LigneFactureStructure } from '../../../core/models/structure.model';
 import { Facture, LigneFacture } from '../../../core/models/facture.model';
+import { telechargerFichier } from '../../../core/utils/telechargement';
 
 @Injectable({
   providedIn: 'root'
@@ -486,13 +487,6 @@ export class DossiersGlobauxService {
   }
 
   private declencherTelechargement(blob: Blob, nomFichier: string): void {
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = nomFichier;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    window.URL.revokeObjectURL(url);
+    telechargerFichier(blob, nomFichier);
   }
 }

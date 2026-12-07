@@ -2,62 +2,95 @@
     <app-stats [embedded]="true" *ngIf="level === 'regions'"></app-stats>
 
     <!-- Fil d'Ariane -->
-    <nav class="breadcrumb">
+    <nav class="breadcrumb" aria-label="Fil d'Ariane">
       <button class="crumb" [class.active]="level === 'regions'" (click)="goToRegions()" type="button">
         <mat-icon>public</mat-icon> Régions
       </button>
       <ng-container *ngIf="selectedRegion">
-        <mat-icon class="sep">chevron_right</mat-icon>
-        <button class="crumb" [class.active]="level === 'pharmacies' || level === 'structures'" (click)="goToPharmacies()" type="button">
+        <mat-icon class="sep" aria-hidden="true">chevron_right</mat-icon>
+        <button class="crumb" [class.active]="level === 'pharmacies' || level === 'structures'" (click)="goToRegion()" type="button">
           {{ selectedRegion.region.nom }}
         </button>
       </ng-container>
       <ng-container *ngIf="selectedPharmacie && level === 'factures'">
-        <mat-icon class="sep">chevron_right</mat-icon>
-        <span class="crumb active">{{ selectedPharmacie.pharmacie.nom }}</span>
+        <mat-icon class="sep" aria-hidden="true">chevron_right</mat-icon>
+        <span class="crumb active" aria-current="page">{{ selectedPharmacie.pharmacie.nom }}</span>
       </ng-container>
       <ng-container *ngIf="selectedStructure && level === 'factures_structures'">
-        <mat-icon class="sep">chevron_right</mat-icon>
-        <span class="crumb active">{{ selectedStructure.structure.nom }}</span>
+        <mat-icon class="sep" aria-hidden="true">chevron_right</mat-icon>
+        <span class="crumb active" aria-current="page">{{ selectedStructure.structure.nom }}</span>
       </ng-container>
     </nav>
 
     <app-page-header class="items-start">
       <div class="flex items-center gap-4 min-w-0" page-header-title>
         <button *ngIf="level !== 'regions'"
-                class="shrink-0 bg-white border border-border rounded-full w-11 h-11 flex items-center justify-center cursor-pointer shadow-sm transition-all duration-200 ease-smooth hover:bg-bg hover:scale-105"
+                class="shrink-0 bg-white border border-border rounded-full w-11 h-11 flex items-center justify-center cursor-pointer shadow-sm transition-all duration-200 ease-smooth hover:bg-bg hover:scale-105 motion-reduce:hover:scale-100"
                 (click)="goBack()" type="button" aria-label="Retour">
           <mat-icon>arrow_back</mat-icon>
         </button>
         <div class="min-w-0" [ngSwitch]="level">
           <ng-container *ngSwitchCase="'regions'">
             <h1 class="!text-[22px] md:!text-[26px] !font-extrabold">Factures par région</h1>
+            <p *ngIf="!chargement">
+              {{ totalNational.factures | number:'1.0-0':'fr' }} facture(s) ·
+              <strong class="text-text-primary">{{ totalNational.montant | number:'1.0-0':'fr' }} CFA</strong> au niveau national
+            </p>
           </ng-container>
           <ng-container *ngSwitchCase="'pharmacies'">
-            <h1 class="!text-[22px] md:!text-[26px] !font-extrabold">Région : {{ selectedRegion?.region?.nom }}</h1>
-            <p>{{ pharmacieSummaries.length }} pharmacie(s) · {{ selectedRegion?.totalMontant | number:'1.0-0':'fr' }} CFA au total</p>
+            <h1 class="!text-[22px] md:!text-[26px] !font-extrabold truncate">Région : {{ selectedRegion?.region?.nom }}</h1>
+            <p>{{ pharmacieSummaries.length }} pharmacie(s) · {{ selectedRegion?.montantPharmacies | number:'1.0-0':'fr' }} CFA facturés</p>
           </ng-container>
           <ng-container *ngSwitchCase="'structures'">
-            <h1 class="!text-[22px] md:!text-[26px] !font-extrabold">Région : {{ selectedRegion?.region?.nom }}</h1>
-            <p>{{ structureSummaries.length }} structure(s) · {{ selectedRegion?.totalMontant | number:'1.0-0':'fr' }} CFA au total</p>
+            <h1 class="!text-[22px] md:!text-[26px] !font-extrabold truncate">Région : {{ selectedRegion?.region?.nom }}</h1>
+            <p>{{ structureSummaries.length }} structure(s) · {{ selectedRegion?.montantStructures | number:'1.0-0':'fr' }} CFA facturés</p>
           </ng-container>
           <ng-container *ngSwitchCase="'factures'">
-            <h1 class="!text-[22px] md:!text-[26px] !font-extrabold">{{ selectedPharmacie?.pharmacie?.nom }}</h1>
+            <h1 class="!text-[22px] md:!text-[26px] !font-extrabold truncate">{{ selectedPharmacie?.pharmacie?.nom }}</h1>
             <p>{{ selectedPharmacie?.factureCount }} facture(s) · {{ selectedPharmacie?.totalMontant | number:'1.0-0':'fr' }} CFA au total</p>
           </ng-container>
           <ng-container *ngSwitchCase="'factures_structures'">
-            <h1 class="!text-[22px] md:!text-[26px] !font-extrabold">{{ selectedStructure?.structure?.nom }}</h1>
-            <p>{{ selectedStructure?.factureCount }} facture(s) · {{ selectedStructure?.totalMontant | number:'1.0-0':'fr' }} CFA au total</p>
+            <h1 class="!text-[22px] md:!text-[26px] !font-extrabold truncate">{{ selectedStructure?.structure?.nom }}</h1>
+            <p>{{ selectedStructure?.type }} · {{ selectedStructure?.factureCount }} facture(s) · {{ selectedStructure?.totalMontant | number:'1.0-0':'fr' }} CFA au total</p>
           </ng-container>
         </div>
       </div>
-      <div class="inline-flex rounded-xl gap-1 p-1 bg-border-light max-md:w-full" *ngIf="level === 'pharmacies' || level === 'structures'">
-        <button class="border-0 bg-transparent text-[13.5px] font-semibold py-2 px-[18px] max-md:flex-1 rounded-[9px] cursor-pointer transition-all duration-200 whitespace-nowrap"
-                [ngClass]="level === 'pharmacies' ? 'bg-white text-primary shadow-sm' : 'text-text-secondary'" (click)="goToPharmacies()">Pharmacies</button>
-        <button class="border-0 bg-transparent text-[13.5px] font-semibold py-2 px-[18px] max-md:flex-1 rounded-[9px] cursor-pointer transition-all duration-200 whitespace-nowrap"
-                [ngClass]="level === 'structures' ? 'bg-white text-primary shadow-sm' : 'text-text-secondary'" (click)="goToStructures()">Structures</button>
+      <div class="inline-flex rounded-xl gap-1 p-1 bg-border-light max-md:w-full" role="tablist" aria-label="Type de prestataire"
+           *ngIf="level === 'pharmacies' || level === 'structures'">
+        <button type="button" role="tab" [attr.aria-selected]="level === 'pharmacies'"
+                class="inline-flex items-center justify-center gap-2 border-0 bg-transparent text-[13.5px] font-semibold py-2 px-[18px] max-md:flex-1 rounded-[9px] cursor-pointer transition-all duration-200 whitespace-nowrap"
+                [ngClass]="level === 'pharmacies' ? 'bg-white text-primary shadow-sm' : 'text-text-secondary'" (click)="goToPharmacies()">
+          Pharmacies <span class="text-[11.5px] tabular-nums opacity-70">{{ pharmacieSummaries.length }}</span>
+        </button>
+        <button type="button" role="tab" [attr.aria-selected]="level === 'structures'"
+                class="inline-flex items-center justify-center gap-2 border-0 bg-transparent text-[13.5px] font-semibold py-2 px-[18px] max-md:flex-1 rounded-[9px] cursor-pointer transition-all duration-200 whitespace-nowrap"
+                [ngClass]="level === 'structures' ? 'bg-white text-primary shadow-sm' : 'text-text-secondary'" (click)="goToStructures()">
+          Structures <span class="text-[11.5px] tabular-nums opacity-70">{{ structureSummaries.length }}</span>
+        </button>
       </div>
     </app-page-header>
+
+    <!-- Erreur partielle de chargement -->
+    <div *ngIf="!chargement && sourcesEnErreur.length" role="alert"
+         class="flex items-start gap-3 mb-4 rounded-xl border border-warning-border bg-warning-light px-4 py-3 text-[13.5px] text-text-primary">
+      <mat-icon class="!text-[20px] !w-5 !h-5 shrink-0 text-warning">cloud_off</mat-icon>
+      <div class="flex-1">
+        Données incomplètes : {{ sourcesEnErreur.join(', ') }} indisponible(s). Les montants affichés peuvent être sous-estimés.
+        <button type="button" class="ml-1 border-0 bg-transparent p-0 font-semibold text-primary underline underline-offset-2 cursor-pointer"
+                (click)="charger()">Réessayer</button>
+      </div>
+    </div>
+
+    <!-- Chargement -->
+    <div *ngIf="chargement" class="section-card !mb-4" aria-busy="true" aria-label="Chargement des factures">
+      <div *ngFor="let i of [1, 2, 3, 4, 5, 6]" class="flex items-center gap-4 px-5 py-4 border-b border-border-light last:border-b-0">
+        <span class="h-9 w-9 rounded-lg bg-border-light animate-pulse"></span>
+        <span class="h-3 flex-1 max-w-[220px] rounded bg-border-light animate-pulse"></span>
+        <span class="ml-auto h-3 w-24 rounded bg-border-light animate-pulse"></span>
+      </div>
+    </div>
+
+    <ng-container *ngIf="!chargement">
 
     <!-- ===================== NIVEAU 1 : RÉGIONS ===================== -->
 
@@ -74,30 +107,34 @@
           </td>
         </ng-container>
         <ng-container matColumnDef="pharmacies">
-          <th mat-header-cell *matHeaderCellDef> Pharmacies </th>
-          <td mat-cell *matCellDef="let s">{{ s.pharmacyCount }}</td>
+          <th mat-header-cell *matHeaderCellDef class="!text-right"> Pharmacies </th>
+          <td mat-cell *matCellDef="let s" class="!text-right tabular-nums">{{ s.pharmacyCount }}</td>
         </ng-container>
         <ng-container matColumnDef="structures">
-          <th mat-header-cell *matHeaderCellDef> Structures </th>
-          <td mat-cell *matCellDef="let s">{{ s.structureCount }}</td>
+          <th mat-header-cell *matHeaderCellDef class="!text-right"> Structures </th>
+          <td mat-cell *matCellDef="let s" class="!text-right tabular-nums">{{ s.structureCount }}</td>
         </ng-container>
         <ng-container matColumnDef="factures">
-          <th mat-header-cell *matHeaderCellDef> Factures </th>
-          <td mat-cell *matCellDef="let s">{{ s.factureCount + s.factureStructureCount }}</td>
+          <th mat-header-cell *matHeaderCellDef class="!text-right"> Factures </th>
+          <td mat-cell *matCellDef="let s" class="!text-right tabular-nums">{{ s.factureCount + s.factureStructureCount }}</td>
         </ng-container>
         <ng-container matColumnDef="montant">
-          <th mat-header-cell *matHeaderCellDef> Montant total </th>
-          <td mat-cell *matCellDef="let s"><strong>{{ s.totalMontant | number:'1.0-0':'fr' }} CFA</strong></td>
+          <th mat-header-cell *matHeaderCellDef class="!text-right"> Montant total </th>
+          <td mat-cell *matCellDef="let s" class="!text-right tabular-nums"
+              [title]="'Pharmacies : ' + (s.montantPharmacies | number:'1.0-0':'fr') + ' CFA · Structures : ' + (s.montantStructures | number:'1.0-0':'fr') + ' CFA'">
+            <strong>{{ s.totalMontant | number:'1.0-0':'fr' }} CFA</strong>
+          </td>
         </ng-container>
         <ng-container matColumnDef="action">
-          <th mat-header-cell *matHeaderCellDef></th>
+          <th mat-header-cell *matHeaderCellDef><span class="sr-only">Ouvrir</span></th>
           <td mat-cell *matCellDef="let s"><mat-icon class="text-text-muted group-hover:text-primary">chevron_right</mat-icon></td>
         </ng-container>
 
         <tr mat-header-row *matHeaderRowDef="regionColumns"></tr>
-        <tr mat-row *matRowDef="let row; columns: regionColumns;" class="cursor-pointer group hover:!bg-primary-light" (click)="selectRegion(row)"></tr>
+        <tr mat-row *matRowDef="let row; columns: regionColumns;" class="cursor-pointer group hover:!bg-primary-light focus-visible:!bg-primary-light focus-visible:outline-none"
+            tabindex="0" (click)="selectRegion(row)" (keydown.enter)="selectRegion(row)" [attr.aria-label]="'Ouvrir la région ' + row.region.nom"></tr>
         <tr class="mat-row" *matNoDataRow>
-          <td class="text-center !p-8 text-text-secondary italic" colspan="5">Aucune région enregistrée.</td>
+          <td class="text-center !p-8 text-text-secondary italic" [attr.colspan]="regionColumns.length">Aucune région enregistrée.</td>
         </tr>
       </table>
       </div>
@@ -127,50 +164,61 @@
     <div class="empty-state md:!hidden" *ngIf="level === 'regions' && regionSummaries.length === 0">
       <mat-icon>public</mat-icon><p>Aucune région enregistrée.</p>
     </div>
-    <div [hidden]="level !== 'regions'"><app-pagination #pgR [total]="regionSummaries.length"></app-pagination></div>
+
+    <!-- ===================== NIVEAU 2 : RECHERCHE ===================== -->
+    <div class="mb-4 relative max-w-[420px]" *ngIf="(level === 'pharmacies' && pharmacieSummaries.length > 5) || (level === 'structures' && structureSummaries.length > 5)">
+      <mat-icon class="absolute left-3 top-1/2 -translate-y-1/2 !text-[20px] !w-5 !h-5 text-text-muted pointer-events-none">search</mat-icon>
+      <input type="search" class="w-full h-11 rounded-lg pl-10 pr-3 text-sm"
+             [(ngModel)]="recherche"
+             [placeholder]="level === 'pharmacies' ? 'Rechercher une pharmacie (nom, code)…' : 'Rechercher une structure (nom, code, type)…'"
+             [attr.aria-label]="level === 'pharmacies' ? 'Rechercher une pharmacie' : 'Rechercher une structure'">
+    </div>
 
     <!-- ===================== NIVEAU 2 : PHARMACIES ===================== -->
 
     <mat-card class="table-card desktop-only" *ngIf="level === 'pharmacies'">
       <div class="overflow-x-auto">
-      <table mat-table [dataSource]="pharmacieSummaries | paginer: pgP.page : pgP.taille" class="w-full min-w-[560px]">
+      <table mat-table [dataSource]="pharmaciesFiltrees | paginer: pgP.page : pgP.taille" class="w-full min-w-[560px]">
         <ng-container matColumnDef="pharmacie">
           <th mat-header-cell *matHeaderCellDef> Pharmacie </th>
           <td mat-cell *matCellDef="let p">
             <div class="entity-cell">
               <div class="entity-icon pharma"><mat-icon>local_pharmacy</mat-icon></div>
-              <div>
+              <div class="min-w-0">
                 <span class="entity-name">{{ p.pharmacie.nom }}</span>
-                <span class="entity-sub">{{ p.pharmacie.code }}</span>
+                <span class="entity-sub">{{ p.pharmacie.code }}<ng-container *ngIf="p.pharmacie.actif === false"> · désactivée</ng-container></span>
               </div>
             </div>
           </td>
         </ng-container>
         <ng-container matColumnDef="factures">
-          <th mat-header-cell *matHeaderCellDef> Factures </th>
-          <td mat-cell *matCellDef="let p">{{ p.factureCount }}</td>
+          <th mat-header-cell *matHeaderCellDef class="!text-right"> Factures </th>
+          <td mat-cell *matCellDef="let p" class="!text-right tabular-nums">{{ p.factureCount }}</td>
         </ng-container>
         <ng-container matColumnDef="montant">
-          <th mat-header-cell *matHeaderCellDef> Montant total </th>
-          <td mat-cell *matCellDef="let p"><strong>{{ p.totalMontant | number:'1.0-0':'fr' }} CFA</strong></td>
+          <th mat-header-cell *matHeaderCellDef class="!text-right"> Montant total </th>
+          <td mat-cell *matCellDef="let p" class="!text-right tabular-nums"><strong>{{ p.totalMontant | number:'1.0-0':'fr' }} CFA</strong></td>
         </ng-container>
         <ng-container matColumnDef="action">
-          <th mat-header-cell *matHeaderCellDef></th>
+          <th mat-header-cell *matHeaderCellDef><span class="sr-only">Ouvrir</span></th>
           <td mat-cell *matCellDef="let p"><mat-icon class="text-text-muted group-hover:text-primary">chevron_right</mat-icon></td>
         </ng-container>
 
         <tr mat-header-row *matHeaderRowDef="pharmacieColumns"></tr>
-        <tr mat-row *matRowDef="let row; columns: pharmacieColumns;" class="cursor-pointer group hover:!bg-primary-light" (click)="selectPharmacie(row)"></tr>
+        <tr mat-row *matRowDef="let row; columns: pharmacieColumns;" class="cursor-pointer group hover:!bg-primary-light focus-visible:!bg-primary-light focus-visible:outline-none"
+            tabindex="0" (click)="selectPharmacie(row)" (keydown.enter)="selectPharmacie(row)" [attr.aria-label]="'Ouvrir ' + row.pharmacie.nom"></tr>
         <tr class="mat-row" *matNoDataRow>
-          <td class="text-center !p-8 text-text-secondary italic" colspan="4">Aucune pharmacie dans cette région.</td>
+          <td class="text-center !p-8 text-text-secondary italic" [attr.colspan]="pharmacieColumns.length">
+            {{ recherche ? 'Aucune pharmacie ne correspond à « ' + recherche + ' ».' : 'Aucune pharmacie dans cette région.' }}
+          </td>
         </tr>
       </table>
       </div>
     </mat-card>
 
     <!-- Cartes mobiles : pharmacies -->
-    <div class="m-cards" *ngIf="level === 'pharmacies' && pharmacieSummaries.length > 0">
-      <div class="m-card clickable" *ngFor="let p of pharmacieSummaries | paginer: pgP.page : pgP.taille" (click)="selectPharmacie(p)"
+    <div class="m-cards" *ngIf="level === 'pharmacies' && pharmaciesFiltrees.length > 0">
+      <div class="m-card clickable" *ngFor="let p of pharmaciesFiltrees | paginer: pgP.page : pgP.taille" (click)="selectPharmacie(p)"
            tabindex="0" role="button" (keydown.enter)="selectPharmacie(p)" [attr.aria-label]="'Ouvrir ' + p.pharmacie.nom">
         <div class="m-card-top">
           <div class="flex items-center gap-3 min-w-0">
@@ -188,60 +236,63 @@
         </div>
       </div>
     </div>
-    <div class="empty-state md:!hidden" *ngIf="level === 'pharmacies' && pharmacieSummaries.length === 0">
-      <mat-icon>local_pharmacy</mat-icon><p>Aucune pharmacie dans cette région.</p>
+    <div class="empty-state md:!hidden" *ngIf="level === 'pharmacies' && pharmaciesFiltrees.length === 0">
+      <mat-icon>local_pharmacy</mat-icon>
+      <p>{{ recherche ? 'Aucune pharmacie ne correspond à la recherche.' : 'Aucune pharmacie dans cette région.' }}</p>
     </div>
-    <div [hidden]="level !== 'pharmacies'"><app-pagination #pgP [total]="pharmacieSummaries.length"></app-pagination></div>
 
     <!-- ===================== NIVEAU 2 : STRUCTURES ===================== -->
 
     <mat-card class="table-card desktop-only" *ngIf="level === 'structures'">
       <div class="overflow-x-auto">
-      <table mat-table [dataSource]="structureSummaries | paginer: pgS.page : pgS.taille" class="w-full min-w-[560px]">
+      <table mat-table [dataSource]="structuresFiltrees | paginer: pgS.page : pgS.taille" class="w-full min-w-[560px]">
         <ng-container matColumnDef="structure">
           <th mat-header-cell *matHeaderCellDef> Structure </th>
           <td mat-cell *matCellDef="let s">
             <div class="entity-cell">
               <div class="entity-icon pharma"><mat-icon>local_hospital</mat-icon></div>
-              <div>
+              <div class="min-w-0">
                 <span class="entity-name">{{ s.structure.nom }}</span>
-                <span class="entity-sub">{{ s.structure.type }}</span>
+                <span class="entity-sub">{{ s.type }} · {{ s.structure.code }}<ng-container *ngIf="s.structure.actif === false"> · désactivée</ng-container></span>
               </div>
             </div>
           </td>
         </ng-container>
         <ng-container matColumnDef="factures">
-          <th mat-header-cell *matHeaderCellDef> Factures </th>
-          <td mat-cell *matCellDef="let s">{{ s.factureCount }}</td>
+          <th mat-header-cell *matHeaderCellDef class="!text-right"> Factures </th>
+          <td mat-cell *matCellDef="let s" class="!text-right tabular-nums">{{ s.factureCount }}</td>
         </ng-container>
         <ng-container matColumnDef="montant">
-          <th mat-header-cell *matHeaderCellDef> Montant total </th>
-          <td mat-cell *matCellDef="let s"><strong>{{ s.totalMontant | number:'1.0-0':'fr' }} CFA</strong></td>
+          <th mat-header-cell *matHeaderCellDef class="!text-right"> Montant total </th>
+          <td mat-cell *matCellDef="let s" class="!text-right tabular-nums"><strong>{{ s.totalMontant | number:'1.0-0':'fr' }} CFA</strong></td>
         </ng-container>
         <ng-container matColumnDef="action">
-          <th mat-header-cell *matHeaderCellDef></th>
+          <th mat-header-cell *matHeaderCellDef><span class="sr-only">Ouvrir</span></th>
           <td mat-cell *matCellDef="let s"><mat-icon class="text-text-muted group-hover:text-primary">chevron_right</mat-icon></td>
         </ng-container>
 
         <tr mat-header-row *matHeaderRowDef="structureColumns"></tr>
-        <tr mat-row *matRowDef="let row; columns: structureColumns;" class="cursor-pointer group hover:!bg-primary-light" (click)="selectStructure(row)"></tr>
+        <tr mat-row *matRowDef="let row; columns: structureColumns;" class="cursor-pointer group hover:!bg-primary-light focus-visible:!bg-primary-light focus-visible:outline-none"
+            tabindex="0" (click)="selectStructure(row)" (keydown.enter)="selectStructure(row)" [attr.aria-label]="'Ouvrir ' + row.structure.nom"></tr>
         <tr class="mat-row" *matNoDataRow>
-          <td class="text-center !p-8 text-text-secondary italic" colspan="4">Aucune structure dans cette région.</td>
+          <td class="text-center !p-8 text-text-secondary italic" [attr.colspan]="structureColumns.length">
+            {{ recherche ? 'Aucune structure ne correspond à « ' + recherche + ' ».' : 'Aucune structure dans cette région.' }}
+          </td>
         </tr>
       </table>
       </div>
     </mat-card>
 
     <!-- Cartes mobiles : structures -->
-    <div class="m-cards" *ngIf="level === 'structures' && structureSummaries.length > 0">
-      <div class="m-card clickable" *ngFor="let s of structureSummaries | paginer: pgS.page : pgS.taille" (click)="selectStructure(s)"
+    <div class="m-cards" *ngIf="level === 'structures' && structuresFiltrees.length > 0">
+      <div class="m-card clickable" *ngFor="let s of structuresFiltrees | paginer: pgS.page : pgS.taille" (click)="selectStructure(s)"
            tabindex="0" role="button" (keydown.enter)="selectStructure(s)" [attr.aria-label]="'Ouvrir ' + s.structure.nom">
         <div class="m-card-top">
           <div class="flex items-center gap-3 min-w-0">
             <div class="entity-icon pharma"><mat-icon>local_hospital</mat-icon></div>
             <div class="min-w-0">
               <div class="m-title">{{ s.structure.nom }}</div>
-              <div class="m-sub">{{ $any(s.structure).type }}</div>
+              <div class="m-sub">{{ s.type }} · {{ s.structure.code }}</div>
             </div>
           </div>
           <mat-icon class="m-chevron">chevron_right</mat-icon>
@@ -252,28 +303,37 @@
         </div>
       </div>
     </div>
-    <div class="empty-state md:!hidden" *ngIf="level === 'structures' && structureSummaries.length === 0">
-      <mat-icon>local_hospital</mat-icon><p>Aucune structure dans cette région.</p>
+    <div class="empty-state md:!hidden" *ngIf="level === 'structures' && structuresFiltrees.length === 0">
+      <mat-icon>local_hospital</mat-icon>
+      <p>{{ recherche ? 'Aucune structure ne correspond à la recherche.' : 'Aucune structure dans cette région.' }}</p>
     </div>
-    <div [hidden]="level !== 'structures'"><app-pagination #pgS [total]="structureSummaries.length"></app-pagination></div>
 
     <!-- ===================== NIVEAU 3 : FACTURES PAR MOIS ===================== -->
     <!-- Filtres Année + Statut -->
-    <div class="flex gap-3 mb-4 flex-wrap" *ngIf="level === 'factures' || level === 'factures_structures'">
+    <div class="flex gap-3 mb-4 flex-wrap items-end" *ngIf="level === 'factures' || level === 'factures_structures'">
       <label class="flex flex-col gap-1 min-w-[150px] flex-1 md:max-w-[220px]">
         <span class="text-xs font-semibold text-text-secondary">Année</span>
-        <select class="h-11 border border-border rounded bg-field px-3 text-sm text-text-primary cursor-pointer focus:outline-none focus:border-primary focus:bg-white" [(ngModel)]="filterYear">
+        <select class="h-11 rounded px-3 text-sm text-text-primary cursor-pointer" [(ngModel)]="filterYear">
           <option [ngValue]="0">Toutes</option>
           <option *ngFor="let y of anneesDispo" [ngValue]="y">{{ y }}</option>
         </select>
       </label>
-      <label class="flex flex-col gap-1 min-w-[150px] flex-1 md:max-w-[220px]">
+      <label class="flex flex-col gap-1 min-w-[150px] flex-1 md:max-w-[240px]">
         <span class="text-xs font-semibold text-text-secondary">Statut</span>
-        <select class="h-11 border border-border rounded bg-field px-3 text-sm text-text-primary cursor-pointer focus:outline-none focus:border-primary focus:bg-white" [(ngModel)]="filterStatut">
+        <select class="h-11 rounded px-3 text-sm text-text-primary cursor-pointer" [(ngModel)]="filterStatut">
           <option value="">Tous les statuts</option>
-          <option *ngFor="let s of statuts" [value]="s">{{ statutLabel(s) }}</option>
+          <option *ngFor="let s of statutsDispo" [value]="s">{{ statutLabel(s) }}</option>
         </select>
       </label>
+      <button *ngIf="filtresActifs" type="button"
+              class="h-11 inline-flex items-center gap-1.5 rounded-lg border-0 bg-transparent px-3 text-[13px] font-semibold text-primary cursor-pointer hover:bg-primary-light"
+              (click)="reinitialiserFiltres()">
+        <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">filter_alt_off</mat-icon> Effacer les filtres
+      </button>
+      <div class="ml-auto self-center text-[13px] text-text-secondary tabular-nums max-md:w-full" *ngIf="displayedFactures.length">
+        {{ displayedFactures.length }} facture(s) ·
+        <strong class="text-text-primary">{{ totalAffiche | number:'1.0-0':'fr' }} CFA</strong>
+      </div>
     </div>
 
 
@@ -285,26 +345,34 @@
           <td mat-cell *matCellDef="let f">
             <div class="entity-cell">
               <div class="entity-icon month"><mat-icon>event</mat-icon></div>
-              <span class="entity-name">{{ getMonthName(f.mois) }} {{ f.annee }}</span>
+              <div class="min-w-0">
+                <span class="entity-name">{{ getMonthName(f.mois) }} {{ f.annee }}</span>
+                <span class="entity-sub" *ngIf="f.numero">{{ f.numero }}</span>
+              </div>
             </div>
           </td>
         </ng-container>
+        <ng-container matColumnDef="regime">
+          <th mat-header-cell *matHeaderCellDef> Régime </th>
+          <td mat-cell *matCellDef="let f"><app-regime-badge [regime]="f.regime"></app-regime-badge></td>
+        </ng-container>
         <ng-container matColumnDef="montant">
-          <th mat-header-cell *matHeaderCellDef> Montant </th>
-          <td mat-cell *matCellDef="let f"><strong>{{ f.montantTotal | number:'1.0-0':'fr' }} CFA</strong></td>
+          <th mat-header-cell *matHeaderCellDef class="!text-right"> Montant </th>
+          <td mat-cell *matCellDef="let f" class="!text-right tabular-nums"><strong>{{ (f.montantTotal || 0) | number:'1.0-0':'fr' }} CFA</strong></td>
         </ng-container>
         <ng-container matColumnDef="statut">
           <th mat-header-cell *matHeaderCellDef> Statut </th>
           <td mat-cell *matCellDef="let f"><app-status-badge [statut]="f.statut"></app-status-badge></td>
         </ng-container>
         <ng-container matColumnDef="action">
-          <th mat-header-cell *matHeaderCellDef> Actions </th>
+          <th mat-header-cell *matHeaderCellDef class="!text-right"> Actions </th>
           <td mat-cell *matCellDef="let f">
-            <div class="action-group">
-              <button class="action-btn success" (click)="exportFacture(f)" title="Télécharger">
-                <mat-icon>download</mat-icon>
+            <div class="action-group justify-end">
+              <button type="button" class="action-btn success" (click)="exportFacture(f)" [disabled]="telechargement === f.id"
+                      title="Télécharger (Excel)" aria-label="Télécharger la facture en Excel">
+                <mat-icon [class.animate-spin]="telechargement === f.id">{{ telechargement === f.id ? 'autorenew' : 'download' }}</mat-icon>
               </button>
-              <a class="action-btn" [routerLink]="level === 'factures' ? ['/dashboard/factures', f.id] : ['/dashboard/factures-structure', f.id]" title="Voir la facture">
+              <a class="action-btn" [routerLink]="lienFacture(f)" title="Voir la facture" aria-label="Voir la facture">
                 <mat-icon>visibility</mat-icon>
               </a>
             </div>
@@ -314,7 +382,9 @@
         <tr mat-header-row *matHeaderRowDef="factureColumns"></tr>
         <tr mat-row *matRowDef="let row; columns: factureColumns;"></tr>
         <tr class="mat-row" *matNoDataRow>
-          <td class="text-center !p-8 text-text-secondary italic" colspan="4">Aucune facture pour ce filtre.</td>
+          <td class="text-center !p-8 text-text-secondary italic" [attr.colspan]="factureColumns.length">
+            {{ filtresActifs ? 'Aucune facture pour ce filtre.' : 'Aucune facture enregistrée.' }}
+          </td>
         </tr>
       </table>
       </div>
@@ -323,12 +393,15 @@
     <!-- Cartes mobiles : factures -->
     <div class="m-cards" *ngIf="(level === 'factures' || level === 'factures_structures') && displayedFactures.length > 0">
       <a class="m-card clickable" *ngFor="let f of displayedFactures | paginer: pgF.page : pgF.taille"
-         [routerLink]="level === 'factures' ? ['/dashboard/factures', f.id] : ['/dashboard/factures-structure', f.id]"
-         role="button" tabindex="0" [attr.aria-label]="'Voir la facture ' + getMonthName(f.mois) + ' ' + f.annee">
+         [routerLink]="lienFacture(f)"
+         [attr.aria-label]="'Voir la facture ' + getMonthName(f.mois) + ' ' + f.annee">
         <div class="m-card-top">
           <div class="flex items-center gap-2.5 min-w-0 pr-2">
             <div class="entity-icon month shrink-0"><mat-icon>event</mat-icon></div>
-            <div class="m-title">{{ getMonthName(f.mois) }} {{ f.annee }}</div>
+            <div class="min-w-0">
+              <div class="m-title">{{ getMonthName(f.mois) }} {{ f.annee }}</div>
+              <div class="m-sub" *ngIf="f.regime"><app-regime-badge [regime]="f.regime"></app-regime-badge></div>
+            </div>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
             <app-status-badge [statut]="f.statut"></app-status-badge>
@@ -337,24 +410,31 @@
               <mat-icon>more_vert</mat-icon>
             </button>
             <mat-menu #adminFactureMenu="matMenu" xPosition="before">
-              <a mat-menu-item [routerLink]="level === 'factures' ? ['/dashboard/factures', f.id] : ['/dashboard/factures-structure', f.id]">
+              <a mat-menu-item [routerLink]="lienFacture(f)">
                 <mat-icon>visibility</mat-icon>
                 <span>Voir la facture</span>
               </a>
-              <button mat-menu-item (click)="exportFacture(f)">
+              <button mat-menu-item (click)="exportFacture(f)" [disabled]="telechargement === f.id">
                 <mat-icon>download</mat-icon>
-                <span>Télécharger</span>
+                <span>Télécharger (Excel)</span>
               </button>
             </mat-menu>
           </div>
         </div>
         <div class="m-foot">
-          <span class="m-amount">{{ f.montantTotal | number:'1.0-0':'fr' }} CFA</span>
+          <span class="m-amount">{{ (f.montantTotal || 0) | number:'1.0-0':'fr' }} CFA</span>
           <mat-icon class="m-chevron">chevron_right</mat-icon>
         </div>
       </a>
     </div>
     <div class="empty-state md:!hidden" *ngIf="(level === 'factures' || level === 'factures_structures') && displayedFactures.length === 0">
-      <mat-icon>receipt_long</mat-icon><p>Aucune facture pour ce filtre.</p>
+      <mat-icon>receipt_long</mat-icon><p>{{ filtresActifs ? 'Aucune facture pour ce filtre.' : 'Aucune facture enregistrée.' }}</p>
     </div>
-    <div [hidden]="level !== 'factures' && level !== 'factures_structures'"><app-pagination #pgF [total]="displayedFactures.length"></app-pagination></div>
+
+    </ng-container>
+
+    <!-- Paginations : hors du bloc conditionnel, leurs références (#pgR…) servent aux pipes ci-dessus. -->
+    <div [hidden]="chargement || level !== 'regions'"><app-pagination #pgR [total]="regionSummaries.length"></app-pagination></div>
+    <div [hidden]="chargement || level !== 'pharmacies'"><app-pagination #pgP [total]="pharmaciesFiltrees.length"></app-pagination></div>
+    <div [hidden]="chargement || level !== 'structures'"><app-pagination #pgS [total]="structuresFiltrees.length"></app-pagination></div>
+    <div [hidden]="chargement || (level !== 'factures' && level !== 'factures_structures')"><app-pagination #pgF [total]="displayedFactures.length"></app-pagination></div>

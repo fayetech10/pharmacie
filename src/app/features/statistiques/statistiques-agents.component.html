@@ -88,7 +88,7 @@
               <div class="flex items-center gap-3">
                 <div class="w-8 h-8 shrink-0 inline-flex items-center justify-center rounded-full
                             bg-primary-light text-primary text-[13px] font-bold">
-                  {{ agent.nom.charAt(0) }}
+                  {{ (agent.nom || '?').charAt(0) }}
                 </div>
                 <span class="font-semibold">{{ agent.nom }}</span>
               </div>
@@ -121,7 +121,7 @@
           <div class="flex items-center gap-3 min-w-0">
             <div class="w-8 h-8 shrink-0 inline-flex items-center justify-center rounded-full
                         bg-primary-light text-primary text-[13px] font-bold">
-              {{ agent.nom.charAt(0) }}
+              {{ (agent.nom || '?').charAt(0) }}
             </div>
             <div class="min-w-0">
               <div class="m-title">{{ agent.nom }}</div>

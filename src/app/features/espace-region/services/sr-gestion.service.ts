@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
-import { BehaviorSubject, Observable, of, forkJoin } from 'rxjs';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { BehaviorSubject, Observable, of, forkJoin, ReplaySubject } from 'rxjs';
 import { catchError, map, tap } from 'rxjs/operators';
 import { ApiService } from '../../../core/services/api.service';
 import { UserService } from '../../../core/services/user.service';
@@ -229,7 +230,8 @@ export class SrGestionService {
     private pharmacieService: PharmacieService,
     private factureService: FactureService,
     private auth: AuthService,
-    private factureEvents: FactureEventsService
+    private factureEvents: FactureEventsService,
+    private snackBar: MatSnackBar
   ) {
     this.initialiserControleurs();
   }
@@ -312,17 +314,36 @@ export class SrGestionService {
   }
 
   modifierControleur(id: string, modifs: Partial<ControleurSR>): void {
-    const list = this.controleurs$.value.map(c => c.id === id ? { ...c, ...modifs } : c);
+    const avant = this.controleurs$.value;
+    const list = avant.map(c => c.id === id ? { ...c, ...modifs } : c);
     this.controleurs$.next(list);
-    this.userService.update(id, modifs).subscribe({ error: () => {} });
+    this.userService.update(id, modifs).subscribe({
+      error: (err) => {
+        // Mise à jour optimiste annulée : l'écran ne doit pas afficher ce que le serveur a refusé.
+        this.controleurs$.next(avant);
+        this.signalerEchec('Modification du contrôleur non enregistrée', err);
+      }
+    });
   }
 
   basculerActivationControleur(id: string): void {
-    const target = this.controleurs$.value.find(c => c.id === id);
+    const avant = this.controleurs$.value;
+    const target = avant.find(c => c.id === id);
     const nouvelEtat = target ? !target.actif : true;
-    const list = this.controleurs$.value.map(c => c.id === id ? { ...c, actif: nouvelEtat } : c);
+    const list = avant.map(c => c.id === id ? { ...c, actif: nouvelEtat } : c);
     this.controleurs$.next(list);
-    this.userService.basculerActivation(id, nouvelEtat).subscribe({ error: () => {} });
+    this.userService.basculerActivation(id, nouvelEtat).subscribe({
+      error: (err) => {
+        this.controleurs$.next(avant);
+        this.signalerEchec(nouvelEtat ? 'Activation refusée' : 'Désactivation refusée', err);
+      }
+    });
+  }
+
+  /** Message d'échec serveur visible, au lieu d'une erreur avalée sans trace. */
+  private signalerEchec(titre: string, err: any): void {
+    const detail = err?.error?.message || err?.error?.erreur || err?.message || 'erreur inconnue';
+    this.snackBar.open(`${titre} : ${detail}`, 'Fermer', { duration: 7000 });
   }
 
   reinitialiserMotDePasseControleur(id: string): Observable<string> {
@@ -401,8 +422,15 @@ export class SrGestionService {
       agentNom?: string;
       typeEtablissement?: 'STRUCTURE' | 'PHARMACIE';
     }
-  ): void {
+  ): Observable<boolean> {
+    // Émet true quand le serveur a accepté (ou qu'aucun appel n'était nécessaire), false s'il
+    // a refusé : l'état local est alors restauré. Pas besoin de s'abonner pour que l'appel parte.
+    const resultat = new ReplaySubject<boolean>(1);
+    const conclure = (ok: boolean) => { resultat.next(ok); resultat.complete(); };
     const state = this.getFacturesState();
+    // Copie de l'état d'avant, restaurée si le serveur refuse la validation / le rejet :
+    // sinon l'état local (prioritaire à l'affichage) montrerait un statut jamais enregistré.
+    const etatAvant = state[factureId] ? JSON.parse(JSON.stringify(state[factureId])) : undefined;
     const cur = state[factureId] || {
       statut: 'A_TRAITER',
       controleurId: '',
@@ -443,22 +471,46 @@ export class SrGestionService {
     this.setFacturesState(state);
 
     // Synchronisation directe avec l'API backend
+    const annulerSiRefus = (titre: string) => ({
+      next: () => conclure(true),
+      error: (err: any) => {
+        const etat = this.getFacturesState();
+        if (etatAvant) etat[factureId] = etatAvant; else delete etat[factureId];
+        this.setFacturesState(etat);
+        this.factureEvents.notifyChanged();
+        this.signalerEchec(titre, err);
+        conclure(false);
+      }
+    });
     if (nouveauStatut === 'VALIDEE_SR') {
       if (options?.typeEtablissement === 'PHARMACIE') {
-        this.factureService.valider(factureId, { commentaire: options?.motif || 'Validation SR' }).subscribe({ error: () => {} });
+        this.factureService.valider(factureId, { commentaire: options?.motif || 'Validation SR' })
+          .subscribe(annulerSiRefus('Validation refusée par le serveur'));
       } else {
-        this.structureService.validerFacture(factureId, options?.motif).subscribe({ error: () => {} });
+        this.structureService.validerFacture(factureId, options?.motif)
+          .subscribe(annulerSiRefus('Validation refusée par le serveur'));
       }
     } else if (nouveauStatut === 'REJETEE_SR') {
       const motifRejet = options?.motif || 'Rejet par le Service Régional';
       if (options?.typeEtablissement === 'PHARMACIE') {
-        this.factureService.rejeter(factureId, { commentaire: motifRejet }).subscribe({ error: () => {} });
+        this.factureService.rejeter(factureId, { commentaire: motifRejet })
+          .subscribe(annulerSiRefus('Rejet refusé par le serveur'));
       } else {
-        this.structureService.rejeterFacture(factureId, motifRejet).subscribe({ error: () => {} });
+        this.structureService.rejeterFacture(factureId, motifRejet)
+          .subscribe(annulerSiRefus('Rejet refusé par le serveur'));
       }
+    } else if (nouveauStatut === 'ENVOYEE_NC') {
+      // Transmission au niveau central : étape serveur (VALIDEE_SR → ENVOYEE_NC) depuis le 07/12/2026.
+      const appel$: Observable<unknown> = options?.typeEtablissement === 'PHARMACIE'
+        ? this.factureService.transmettreAuCentral(factureId)
+        : this.structureService.transmettreAuCentral(factureId);
+      appel$.subscribe(annulerSiRefus('Transmission au niveau central refusée'));
+    } else {
+      conclure(true);
     }
 
     this.factureEvents.notifyChanged();
+    return resultat.asObservable();
   }
 
   getFactureState(factureId: string) {
@@ -583,7 +635,10 @@ export class SrGestionService {
               mois: s.mois ?? f.mois,
               annee: s.annee ?? f.annee,
               regime: s.regime ?? f.regime,
-              statut: s.statut ?? f.statut,
+              // Le statut du serveur fait foi : l'état local ne garde que « En cours SR »
+              // (prise en main, propre à cet écran) tant que le serveur la dit « À traiter ».
+              // Avant, un statut local périmé masquait les décisions du central.
+              statut: s.statut === 'EN_COURS_SR' && f.statut === 'A_TRAITER' ? s.statut : f.statut,
               montantTotal: s.montantTotal ?? f.montantTotal,
               montantSencsu: s.montantSencsu ?? f.montantSencsu,
               nombreBeneficiaires: s.nombreBeneficiaires ?? f.nombreBeneficiaires
@@ -827,6 +882,53 @@ export class SrGestionService {
       `/factures-structure/suivi-saisies?${params.join('&')}`,
       { skipLoading: true }
     );
+  }
+
+  /**
+   * Résumés des factures brouillon des postes de la région courante, enrichis
+   * avec le nom du poste et son district pour le tableau de bord régional.
+   */
+  getFacturesPostesNonEnvoyees(annee: number): Observable<FactureAssigneeResume[]> {
+    return forkJoin({
+      saisies: this.getSaisiesPourSuivi(annee),
+      structures: this.structureService.getStructures().pipe(catchError(() => of([]))),
+      districts: this.districtService.getDistricts().pipe(catchError(() => of([])))
+    }).pipe(map(({ saisies, structures, districts }) => {
+      const structureMap = new Map<string, StructureSanitaire>(structures.map(structure => [structure.id, structure]));
+      const districtMap = new Map<string, District>(districts.map(district => [district.id, district]));
+
+      return (saisies || [])
+        .filter(saisie => saisie.statut === 'BROUILLON')
+        .flatMap(saisie => {
+          const structure = structureMap.get(saisie.structureSanitaireId);
+          if (!structure || structure.typeStructure?.toUpperCase() !== 'PS') return [];
+          const district = structure.districtId ? districtMap.get(structure.districtId) : undefined;
+
+          return [{
+            id: saisie.factureId,
+            numero: saisie.numero || `FAC-${saisie.mois}${saisie.annee}`,
+            typeEtablissement: 'STRUCTURE' as const,
+            etablissementId: structure.id,
+            etablissementCode: structure.code || structure.id,
+            etablissementNom: structure.nom || 'Poste de santé',
+            regionId: structure.regionId,
+            typeStructure: structure.typeStructure,
+            districtId: structure.districtId,
+            districtNom: district?.nom || '',
+            posteId: structure.id,
+            regime: String(saisie.regime || ''),
+            mois: saisie.mois,
+            annee: saisie.annee,
+            montantTotal: saisie.montantTotal || 0,
+            montantSencsu: saisie.montantSencsu || 0,
+            nombreBeneficiaires: saisie.nombreBeneficiaires || 0,
+            statut: saisie.statut,
+            derniereSaisie: saisie.derniereSaisie,
+            resumeSeul: true
+          }];
+        })
+        .sort((a, b) => b.annee - a.annee || b.mois - a.mois || a.etablissementNom.localeCompare(b.etablissementNom, 'fr'));
+    }));
   }
 
   private dateLocaleDuJour(): string {

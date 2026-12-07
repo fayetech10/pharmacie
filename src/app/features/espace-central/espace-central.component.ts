@@ -6,6 +6,7 @@ import { MatTabsModule } from '@angular/material/tabs';
 import { AdminRegionsComponent } from '../admin-regions/admin-regions.component';
 import { CentralFacturesStructureComponent } from './central-factures-structure.component';
 import { CentralFacturesPharmacieComponent } from './central-factures-pharmacie.component';
+import { CentralSyntheseComponent } from './central-synthese.component';
 import { FactureCountService, StatutCounts, statutsStructure } from '../../core/services/facture-count.service';
 
 import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
@@ -13,12 +14,22 @@ import { PageHeaderComponent } from '../../shared/page-header/page-header.compon
 @Component({
   selector: 'app-espace-central',
   standalone: true,
-  imports: [CommonModule, MatTabsModule, AdminRegionsComponent, CentralFacturesStructureComponent, CentralFacturesPharmacieComponent, PageHeaderComponent],
+  imports: [CommonModule, MatTabsModule, AdminRegionsComponent, CentralFacturesStructureComponent, CentralFacturesPharmacieComponent, CentralSyntheseComponent, PageHeaderComponent],
   templateUrl: './espace-central.component.html',
   styleUrls: ['./espace-central.component.css']
 })
 export class EspaceCentralComponent implements OnInit {
   selectedTab = 0;
+
+  /** En-tête de la section ouverte (la barre d'onglets est masquée : la sidebar navigue). */
+  private readonly ENTETES = [
+    { titre: 'Tableau de bord', sousTitre: 'Factures transmises par les régions, à valider et à payer' },
+    { titre: 'Factures des structures sanitaires', sousTitre: 'Postes, centres de santé et EPS' },
+    { titre: 'Factures des pharmacies', sousTitre: 'Officines partenaires' }
+  ];
+  get entete() {
+    return this.ENTETES[this.selectedTab] ?? this.ENTETES[0];
+  }
   counts: StatutCounts = {};
   private destroyRef = inject(DestroyRef);
 
@@ -60,8 +71,8 @@ export class EspaceCentralComponent implements OnInit {
   private statusesForTab(index: number): string[] {
     // Onglets : 0 Tableau de bord · 1 Factures structure · 2 Factures pharmacie.
     // Chaque écran marque « vues » les factures reçues de SA famille seulement.
-    if (index === 1) return statutsStructure(['VALIDEE_SR']);
-    if (index === 2) return ['VALIDEE_SR'];
+    if (index === 1) return statutsStructure(['ENVOYEE_NC']);
+    if (index === 2) return ['ENVOYEE_NC'];
     return [];
   }
 

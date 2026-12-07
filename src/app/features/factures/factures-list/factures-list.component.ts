@@ -1,4 +1,5 @@
 import { Component, OnInit, OnChanges, SimpleChanges, ViewChild, Input, ElementRef, DestroyRef, inject } from '@angular/core';
+import { anneesDisponibles } from '../../../core/utils/annees';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { SkeletonListComponent } from '../../../shared/skeleton-list/skeleton-list.component';
@@ -9,7 +10,7 @@ import { FactureEventsService } from '../../../core/services/facture-events.serv
 import { Facture, StatutFacture } from '../../../core/models/facture.model';
 import { UnifiedFacture, mapToUnifiedFacture } from '../../../core/models/unified.model';
 import { REGIME_OPTIONS, REGIME_LABELS } from '../../../core/models/bcsu.model';
-import { forkJoin, of } from 'rxjs';
+import { forkJoin, of, Observable } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { MatSort, MatSortModule } from '@angular/material/sort';
@@ -46,7 +47,8 @@ export interface ProviderGroup {
   factures: UnifiedFacture[];
 }
 
-import { PageHeaderComponent } from '../../../shared/page-header/page-header.component';
+import { PageHeaderComponent } from '../../../shared/page-header/page-header.component';
+import { telechargerFichier } from '../../../core/utils/telechargement';
 
 @Component({
   selector: 'app-factures-list',
@@ -97,7 +99,7 @@ export class FacturesListComponent implements OnInit, OnChanges {
   readonly regimeOptions = REGIME_OPTIONS;
   readonly regimeLabels = REGIME_LABELS;
   statuts = Object.values(StatutFacture);
-  anneesDispo: number[] = [2023, 2024, 2025, 2026, 2027]; // Static list for server-side filtering
+  anneesDispo: number[] = anneesDisponibles(2023, 'asc', 1);
   isImporting = false;
   /** Facture ciblée par l'import par ligne (« importer la facture corrigée »). */
   pendingImportId: string | null = null;
@@ -172,7 +174,7 @@ export class FacturesListComponent implements OnInit, OnChanges {
   readonly providerFilters: { key: ProviderFilterKey; label: string; statuts: string[] }[] = [
     { key: 'TOUS',      label: 'Toutes',    statuts: [] },
     { key: 'A_TRAITER', label: 'À traiter', statuts: ['ENVOYEE'] },
-    { key: 'VALIDEES',  label: 'Validées',  statuts: ['VALIDEE_SR', 'VALIDEE_NC'] },
+    { key: 'VALIDEES',  label: 'Validées',  statuts: ['VALIDEE_SR', 'ENVOYEE_NC', 'VALIDEE_NC'] },
     { key: 'REJETEES',  label: 'Rejetées',  statuts: ['REJETEE_SR', 'REJETEE_NC'] },
     { key: 'PAYEES',    label: 'Payées',    statuts: ['PAYEE'] }
   ];
@@ -346,7 +348,8 @@ export class FacturesListComponent implements OnInit, OnChanges {
     const statuts = this.allowedStatuses ?? [];
     if (statuts.length === 1) {
       switch (statuts[0]) {
-        case 'VALIDEE_SR': return 'Aucune facture reçue pour le moment';
+        case 'ENVOYEE_NC': return 'Aucune facture reçue pour le moment';
+        case 'VALIDEE_SR': return 'Aucune facture validée par le service régional';
         case 'VALIDEE_NC': return 'Aucune facture validée pour le moment';
         case 'PAYEE':      return 'Aucune facture payée pour le moment';
         case 'REJETEE_NC':
@@ -397,24 +400,16 @@ export class FacturesListComponent implements OnInit, OnChanges {
   }
 
   exportExcel() {
-    this.factureService.exportExcel().subscribe((blob: Blob) => {
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `factures_csu_${new Date().getTime()}.xlsx`;
-      a.click();
-      window.URL.revokeObjectURL(url);
+    this.factureService.exportExcel().subscribe({
+      next: (blob: Blob) => telechargerFichier(blob, `factures_csu_${new Date().getTime()}.xlsx`),
+      error: (err: any) => this.snackBar.open('Export Excel impossible : ' + (err?.error?.message || 'erreur serveur'), 'Fermer', { duration: 5000, panelClass: 'error-snackbar' })
     });
   }
 
   exportPdf() {
-    this.factureService.exportPdf().subscribe((blob: Blob) => {
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `factures_csu_${new Date().getTime()}.pdf`;
-      a.click();
-      window.URL.revokeObjectURL(url);
+    this.factureService.exportPdf().subscribe({
+      next: (blob: Blob) => telechargerFichier(blob, `factures_csu_${new Date().getTime()}.pdf`),
+      error: (err: any) => this.snackBar.open('Export PDF impossible : ' + (err?.error?.message || 'erreur serveur'), 'Fermer', { duration: 5000, panelClass: 'error-snackbar' })
     });
   }
 
@@ -425,12 +420,7 @@ export class FacturesListComponent implements OnInit, OnChanges {
 
     obs$.subscribe({
       next: (blob: Blob) => {
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `Facture_${this.getMonthName(f.mois)}_${f.annee}.xlsx`;
-        a.click();
-        window.URL.revokeObjectURL(url);
+        telechargerFichier(blob, `Facture_${this.getMonthName(f.mois)}_${f.annee}.xlsx`);
         this.snackBar.open('Export Excel réussi', 'Fermer', { duration: 3000 });
       },
       error: (err: any) => {
@@ -443,12 +433,7 @@ export class FacturesListComponent implements OnInit, OnChanges {
     if (f.providerType !== 'STRUCTURE') return;
     this.structureService.exportFactureWord(f.id).subscribe({
       next: (blob: Blob) => {
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `Facture_${this.getMonthName(f.mois)}_${f.annee}.docx`;
-        a.click();
-        window.URL.revokeObjectURL(url);
+        telechargerFichier(blob, `Facture_${this.getMonthName(f.mois)}_${f.annee}.docx`);
         this.snackBar.open('Export Word réussi', 'Fermer', { duration: 3000 });
       },
       error: (err: any) => {
@@ -488,9 +473,13 @@ export class FacturesListComponent implements OnInit, OnChanges {
     }
   }
 
-  /** Le rôle courant peut-il réimporter une facture corrigée (SR / SC, hors payée) ? */
+  /**
+   * Le rôle courant peut-il réimporter une facture corrigée (SR / SC, hors payée) ? Pharmacies
+   * seulement : l'import cible l'API des factures pharmacie, il échouait sur une structure.
+   */
   canImportCorrige(f: UnifiedFacture): boolean {
     return (this.authService.isServiceRegional() || this.authService.isServiceCentral())
+      && f.providerType === 'PHARMACIE'
       && f.statut !== 'PAYEE';
   }
 
@@ -564,9 +553,14 @@ export class FacturesListComponent implements OnInit, OnChanges {
       confirmText: 'Payer'
     }).subscribe(ok => {
       if (!ok) return;
-      this.factureService.payer(id).subscribe({
+      // Pharmacie ou structure (paiement des structures par le central depuis le 07/12/2026).
+      const structure = this.factures.find(f => f.id === id)?.providerType === 'STRUCTURE';
+      const paiement$: Observable<unknown> = structure
+        ? this.structureService.payerParCentral(id)
+        : this.factureService.payer(id);
+      paiement$.subscribe({
         next: () => {
-          this.snackBar.open('Facture payée avec succès', 'Fermer', { duration: 3000 });
+          this.snackBar.open('Paiement enregistré', 'Fermer', { duration: 3000 });
           this.loadFactures();
         },
         error: (err: any) => {
@@ -584,7 +578,12 @@ export class FacturesListComponent implements OnInit, OnChanges {
       confirmText: 'Renvoyer'
     }).subscribe(ok => {
       if (!ok) return;
-      this.factureService.renvoyerAuCentral(id).subscribe({
+      // Une facture de structure se retransmet par le service centre de santé.
+      const structure = this.factures.find(f => f.id === id)?.providerType === 'STRUCTURE';
+      const renvoi$: Observable<unknown> = structure
+        ? this.structureService.retransmettreAuCentral(id)
+        : this.factureService.renvoyerAuCentral(id);
+      renvoi$.subscribe({
         next: () => {
           this.snackBar.open('Facture renvoyée au central avec succès', 'Fermer', { duration: 3000 });
           this.loadFactures();
@@ -656,12 +655,7 @@ export class FacturesListComponent implements OnInit, OnChanges {
 
     obs$.subscribe({
       next: (blob: Blob) => {
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `Facture_${this.getMonthName(f.mois)}_${f.annee}.pdf`;
-        a.click();
-        window.URL.revokeObjectURL(url);
+        telechargerFichier(blob, `Facture_${this.getMonthName(f.mois)}_${f.annee}.pdf`);
         this.snackBar.open('Export PDF réussi', 'Fermer', { duration: 3000 });
       },
       error: (err: any) => {

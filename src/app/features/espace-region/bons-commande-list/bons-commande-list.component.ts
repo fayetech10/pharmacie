@@ -1,5 +1,6 @@
 import { StatusBadgeComponent } from '../../../shared/status-badge/status-badge.component';
 import { Component, OnInit, ViewChild, ElementRef, DestroyRef, inject, Input } from '@angular/core';
+import { anneesDisponibles } from '../../../core/utils/annees';
 import { SkeletonListComponent } from '../../../shared/skeleton-list/skeleton-list.component';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -38,7 +39,7 @@ export class BonsCommandeListComponent implements OnInit {
   filterMois = 0;
   filterAnnee = 0;
   filterRegime = '';
-  anneesDispo: number[] = [2023, 2024, 2025, 2026, 2027];
+  anneesDispo: number[] = anneesDisponibles(2023, 'asc', 1);
 
   constructor(private bcsuService: BcsuService, private snackBar: MatSnackBar) {}
 
@@ -102,10 +103,18 @@ export class BonsCommandeListComponent implements OnInit {
   }
 
   imprimer(bon: BonCommande) {
-    this.bcsuService.exportBonCommandePdf(bon.id).subscribe(blob => {
-      const url = window.URL.createObjectURL(blob);
-      window.open(url, '_blank');
-      setTimeout(() => window.URL.revokeObjectURL(url), 10000);
+    // Onglet ouvert pendant le clic : ouvert après la réponse, Safari / iPhone le bloquent.
+    const onglet = window.open('', '_blank');
+    this.bcsuService.exportBonCommandePdf(bon.id).subscribe({
+      next: blob => {
+        const url = window.URL.createObjectURL(blob);
+        if (onglet) onglet.location.href = url; else window.open(url, '_blank');
+        setTimeout(() => window.URL.revokeObjectURL(url), 60000);
+      },
+      error: err => {
+        onglet?.close();
+        this.snackBar.open('Impression impossible : ' + (err?.error?.message || 'erreur serveur'), 'Fermer', { duration: 5000 });
+      }
     });
   }
 }

@@ -1,4 +1,5 @@
 import { Component, OnInit, Input } from '@angular/core';
+import { anneesDisponibles } from '../../../core/utils/annees';
 import { CommonModule } from '@angular/common';
 import { SkeletonListComponent } from '../../../shared/skeleton-list/skeleton-list.component';
 import { FormsModule } from '@angular/forms';
@@ -25,7 +26,8 @@ const STATUT_ICONS: Record<string, string> = {
   ANNULEE: 'cancel'
 };
 
-import { PageHeaderComponent } from '../../../shared/page-header/page-header.component';
+import { PageHeaderComponent } from '../../../shared/page-header/page-header.component';
+import { telechargerFichier } from '../../../core/utils/telechargement';
 
 @Component({
   selector: 'app-lettres-garantie-list',
@@ -48,7 +50,7 @@ export class LettresGarantieListComponent implements OnInit {
   filterMois = 0;
   filterAnnee = 0;
   filterRegime = '';
-  anneesDispo: number[] = [2023, 2024, 2025, 2026, 2027];
+  anneesDispo: number[] = anneesDisponibles(2023, 'asc', 1);
 
   constructor(private bcsuService: BcsuService, private router: Router, private snackBar: MatSnackBar) {}
 
@@ -110,12 +112,7 @@ export class LettresGarantieListComponent implements OnInit {
     this.bcsuService.exportLettresGarantieExcel(params).subscribe({
       next: (blob: Blob) => {
         this.exporting = false;
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'Patients_Enregistres.xlsx';
-        a.click();
-        window.URL.revokeObjectURL(url);
+        telechargerFichier(blob, 'Patients_Enregistres.xlsx');
         this.snackBar.open('Export Excel téléchargé', 'Fermer', { duration: 3000 });
       },
       error: (err) => {

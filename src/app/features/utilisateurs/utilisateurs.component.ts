@@ -1,6 +1,6 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, HostListener, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { UserService } from '../../core/services/user.service';
 import { RegionService, Region } from '../../core/services/region.service';
 import { PharmacieService } from '../../core/services/pharmacie.service';
@@ -23,6 +23,10 @@ import { PaginationComponent } from '../../shared/pagination/pagination.componen
 import { PaginerPipe } from '../../shared/pagination/paginer.pipe';
 import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
 
+/** Comparaison sans accents ni casse, pour la recherche. */
+const normaliser = (s: string | null | undefined) =>
+  (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
 @Component({
   selector: 'app-utilisateurs',
   standalone: true,
@@ -36,7 +40,7 @@ import { PageHeaderComponent } from '../../shared/page-header/page-header.compon
     MatInputModule,
     MatSelectModule,
     MatMenuModule,
-    MatSnackBarModule, PageHeaderComponent],
+    MatSnackBarModule, PageHeaderComponent, FormsModule],
   templateUrl: './utilisateurs.component.html'
 })
 export class UtilisateursComponent implements OnInit {
@@ -68,11 +72,80 @@ export class UtilisateursComponent implements OnInit {
     this.loadMetadata();
   }
 
+  /** Échap ferme la fenêtre de saisie (hors envoi en cours). */
+  @HostListener('document:keydown.escape')
+  onEscape() {
+    if (this.showModal && !this.enregistrement) this.closeModal();
+  }
+
+  /**
+   * Rôles proposés à la création. Les comptes de district, de poste et de centre de santé
+   * se créent depuis leurs écrans (Districts, Structures sanitaires : bouton « Accès »), qui
+   * renseignent le rattachement que ce formulaire ne connaît pas. En modification, le rôle
+   * actuel du compte reste proposé pour ne pas le changer à son insu.
+   */
   get rolesList(): string[] {
     if (this.authService.isServiceRegional()) {
       return [Role.BCSU];
     }
-    return Object.values(Role);
+    const roles: string[] = [...UtilisateursComponent.ROLES_CREABLES];
+    const actuel = this.userForm?.get('role')?.value;
+    if (this.isEditMode && actuel && !roles.includes(actuel)) roles.push(actuel);
+    return roles;
+  }
+
+  private static readonly ROLES_CREABLES: Role[] = [
+    Role.ADMIN, Role.SERVICE_CENTRAL, Role.SERVICE_REGIONAL, Role.CONTROLEUR,
+    Role.BCSU, Role.PHARMACIEN, Role.STRUCTURE_SANITAIRE
+  ];
+
+  // ----- Recherche et filtres -----
+
+  recherche = '';
+  filtreRole = '';
+  /** '' = tous, 'actif', 'inactif'. */
+  filtreStatut = '';
+
+  /** Rôles réellement présents dans la liste, avec leur effectif (puces de filtre). */
+  get rolesPresents(): { role: string; nombre: number }[] {
+    const compte = new Map<string, number>();
+    for (const u of this.users) compte.set(u.role, (compte.get(u.role) || 0) + 1);
+    return [...compte.entries()]
+      .map(([role, nombre]) => ({ role, nombre }))
+      .sort((a, b) => this.getRoleLabel(a.role).localeCompare(this.getRoleLabel(b.role)));
+  }
+
+  get usersFiltres(): User[] {
+    const q = normaliser(this.recherche.trim());
+    return this.users.filter(u => {
+      if (this.filtreRole && u.role !== this.filtreRole) return false;
+      if (this.filtreStatut === 'actif' && u.actif === false) return false;
+      if (this.filtreStatut === 'inactif' && u.actif !== false) return false;
+      if (!q) return true;
+      return [u.prenom, u.nom, u.username, u.email, u.telephone, this.getRattachementNom(u), this.getRegionNom(u.regionId)]
+        .some(v => normaliser(v).includes(q));
+    });
+  }
+
+  get filtresActifs(): boolean {
+    return !!(this.recherche.trim() || this.filtreRole || this.filtreStatut);
+  }
+
+  reinitialiserFiltres() {
+    this.recherche = '';
+    this.filtreRole = '';
+    this.filtreStatut = '';
+  }
+
+  /** Initiales de l'avatar ; un compte sans nom (service régional) prend celles de son identifiant. */
+  initiales(u: User): string {
+    const i = `${(u.prenom || '').trim().charAt(0)}${(u.nom || '').trim().charAt(0)}`;
+    return (i || (u.username || u.email || '?').charAt(0)).toUpperCase();
+  }
+
+  /** Nom affiché ; à défaut (comptes de service régional ou de structure), l'identifiant. */
+  nomAffiche(u: User): string {
+    return `${u.prenom || ''} ${u.nom || ''}`.trim() || u.username || u.email || '—';
   }
 
   get isRegional(): boolean {
@@ -94,22 +167,65 @@ export class UtilisateursComponent implements OnInit {
     });
   }
 
+  /** Premier chargement de la liste (squelette) ; les rechargements gardent la liste affichée. */
+  chargement = true;
+  erreurChargement = false;
+  /** Création / modification en cours : empêche le double envoi. */
+  enregistrement = false;
+
   loadUsers() {
+    this.erreurChargement = false;
     this.userService.getAll().subscribe({
-      next: (data) => this.users = data,
-      error: () => this.showMsg('Erreur lors du chargement des utilisateurs')
+      next: (data) => {
+        this.users = data || [];
+        this.chargement = false;
+      },
+      error: () => {
+        this.chargement = false;
+        this.erreurChargement = true;
+        this.showMsg('Erreur lors du chargement des utilisateurs');
+      }
     });
   }
 
   // ----- Synthèse -----
   get sumUsers(): number { return this.users.length; }
-  get sumPharmaciens(): number { return this.users.filter(u => u.role === Role.PHARMACIEN).length; }
-  get sumActifs(): number { return this.users.filter(u => u.actif).length; }
+  get sumActifs(): number { return this.users.filter(u => u.actif !== false).length; }
+  get sumInactifs(): number { return this.users.filter(u => u.actif === false).length; }
+
+  /** Index id → nom, reconstruits au chargement (la liste les lit à chaque ligne). */
+  private nomsRegions = new Map<string, string>();
+  private nomsPharmacies = new Map<string, string>();
+  private nomsStructures = new Map<string, string>();
 
   loadMetadata() {
-    this.regionService.getAll().subscribe(data => this.regions = data);
-    this.pharmacieService.getAll().subscribe(data => this.pharmacies = data);
-    this.structureService.getStructures().subscribe(data => this.structures = data);
+    // Une liste indisponible laisse « - » dans la colonne au lieu de bloquer l'écran.
+    this.regionService.getAll().subscribe({
+      next: data => { this.regions = data || []; this.nomsRegions = new Map(this.regions.map(r => [r.id, r.nom])); },
+      error: () => {}
+    });
+    this.pharmacieService.getAll().subscribe({
+      next: data => { this.pharmacies = data || []; this.nomsPharmacies = new Map(this.pharmacies.map(p => [p.id, p.nom])); },
+      error: () => {}
+    });
+    this.structureService.getStructures().subscribe({
+      next: data => { this.structures = data || []; this.nomsStructures = new Map(this.structures.map(s => [s.id, s.nom])); },
+      error: () => {}
+    });
+  }
+
+  /** Pharmacies de la région choisie dans le formulaire (toutes tant qu'aucune n'est choisie). */
+  get pharmaciesDeLaRegion(): Pharmacie[] {
+    const regionId = this.userForm.get('regionId')?.value;
+    const liste = regionId ? this.pharmacies.filter(p => p.regionId === regionId) : this.pharmacies;
+    return [...liste].sort((a, b) => a.nom.localeCompare(b.nom));
+  }
+
+  /** Changer de région efface une pharmacie qui n'en fait pas partie. */
+  onRegionChange() {
+    const ctrl = this.userForm.get('pharmacieId');
+    const pharmacieId = ctrl?.value;
+    if (pharmacieId && !this.pharmaciesDeLaRegion.some(p => p.id === pharmacieId)) ctrl?.setValue('');
   }
 
   /**
@@ -126,8 +242,12 @@ export class UtilisateursComponent implements OnInit {
       case 'ADMIN': return 'Administrateur';
       case 'SERVICE_CENTRAL': return 'Service Central';
       case 'SERVICE_REGIONAL': return 'Service Régional';
+      case 'CONTROLEUR': return 'Contrôleur';
       case 'PHARMACIEN': return 'Pharmacien';
       case 'BCSU': return 'Agent BCSU';
+      case 'DISTRICT': return 'District';
+      case 'POSTE_SANTE': return 'Poste de santé';
+      case 'CENTRE_SANTE': return 'Centre de santé';
       case 'STRUCTURE_SANITAIRE': return 'Structure Sanitaire';
       default: return role;
     }
@@ -136,39 +256,38 @@ export class UtilisateursComponent implements OnInit {
   /** Couleurs du badge de rôle (portées en classes Tailwind — le JIT scanne aussi les .ts). */
   roleBadgeClass(role: string): string {
     switch (role) {
-      case 'ADMIN': return 'bg-[#FEE2E2] text-[#EF4444]';
-      case 'SERVICE_CENTRAL': return 'bg-[#DBEAFE] text-[#2563EB]';
-      case 'SERVICE_REGIONAL': return 'bg-[#FEF3C7] text-[#D97706]';
+      case 'ADMIN': return 'bg-red-50 text-red-700';
+      case 'SERVICE_CENTRAL': return 'bg-blue-50 text-blue-700';
+      case 'SERVICE_REGIONAL': return 'bg-amber-50 text-amber-800';
+      case 'CONTROLEUR': return 'bg-orange-50 text-orange-700';
       case 'PHARMACIEN': return 'bg-primary-100 text-primary-hover';
       case 'BCSU': return 'bg-accent-light text-accent';
-      case 'STRUCTURE_SANITAIRE': return 'bg-[#EDE9FE] text-[#7C3AED]';
+      case 'DISTRICT': return 'bg-indigo-50 text-indigo-700';
+      case 'POSTE_SANTE': return 'bg-teal-50 text-teal-700';
+      case 'CENTRE_SANTE': return 'bg-cyan-50 text-cyan-800';
+      case 'STRUCTURE_SANITAIRE': return 'bg-violet-50 text-violet-700';
       default: return 'bg-border-light text-text-secondary';
     }
   }
 
   getRegionNom(regionId?: string): string {
-    if (!regionId) return '-';
-    const reg = this.regions.find(r => r.id === regionId);
-    return reg ? reg.nom : '-';
+    return (regionId && this.nomsRegions.get(regionId)) || '-';
   }
 
   getPharmacieNom(pharmacieId?: string): string {
-    if (!pharmacieId) return '-';
-    const ph = this.pharmacies.find(p => p.id === pharmacieId);
-    return ph ? ph.nom : '-';
+    return (pharmacieId && this.nomsPharmacies.get(pharmacieId)) || '-';
   }
 
   getStructureNom(structureId?: string): string {
-    if (!structureId) return '-';
-    const st = this.structures.find(s => s.id === structureId);
-    return st ? st.nom : '-';
+    return (structureId && this.nomsStructures.get(structureId)) || '-';
   }
 
   getRattachementNom(user: User): string {
     if (user.role === Role.PHARMACIEN && user.pharmacieId) {
       return this.getPharmacieNom(user.pharmacieId);
     }
-    if ((user.role === Role.BCSU || user.role === Role.STRUCTURE_SANITAIRE) && user.structureSanitaireId) {
+    // Agents BCSU et comptes de point de soins (poste, centre, structure générique).
+    if (user.structureSanitaireId) {
       return this.getStructureNom(user.structureSanitaireId);
     }
     return '-';
@@ -190,7 +309,7 @@ export class UtilisateursComponent implements OnInit {
     nomCtrl?.setValidators([Validators.required]);
     prenomCtrl?.setValidators([Validators.required]);
 
-    if (role === 'SERVICE_REGIONAL' || role === 'BCSU') {
+    if (role === 'SERVICE_REGIONAL' || role === 'BCSU' || role === 'CONTROLEUR') {
       // L'agent BCSU est rattaché à une région : indispensable pour que le
       // Service Régional visualise ses lettres de garantie et bons de commande.
       if (this.isRegional) {
@@ -264,10 +383,22 @@ export class UtilisateursComponent implements OnInit {
     this.showModal = false;
   }
 
+  /** Champ invalide et déjà touché : message d'erreur sous le champ. */
+  invalide(nom: string): boolean {
+    const c = this.userForm.get(nom);
+    return !!c && c.invalid && (c.touched || c.dirty);
+  }
+
   onSubmit() {
-    if (this.userForm.invalid) return;
+    if (this.enregistrement) return;
+    if (this.userForm.invalid) {
+      this.userForm.markAllAsTouched();
+      return;
+    }
 
     const val = { ...this.userForm.value };
+    // Espaces superflus : l'identifiant de connexion (prénom.nom) en est dérivé.
+    ['nom', 'prenom', 'telephone'].forEach(k => { if (typeof val[k] === 'string') val[k] = val[k].trim(); });
     if (this.isRegional) {
       val.role = Role.BCSU;
       val.regionId = this.authService.getCurrentUser()?.regionId || '';
@@ -275,23 +406,24 @@ export class UtilisateursComponent implements OnInit {
       // We do NOT clear structureSanitaireId because a BCSU can be attached to a structure
     }
 
+    this.enregistrement = true;
     if (this.isEditMode && this.editingUserId) {
-      // update
-      const updateData = { ...val };
-      if (!updateData.password) delete updateData.password; // don't update password if empty
-
-      this.userService.update(this.editingUserId, updateData).subscribe({
+      this.userService.update(this.editingUserId, val).subscribe({
         next: () => {
+          this.enregistrement = false;
           this.showMsg('Utilisateur modifié avec succès');
           this.loadUsers();
           this.closeModal();
         },
-        error: (err) => this.showMsg('Erreur lors de la modification: ' + (err.error?.message || err.message))
+        error: (err) => {
+          this.enregistrement = false;
+          this.showMsg('Erreur lors de la modification : ' + (err.error?.message || err.message));
+        }
       });
     } else {
-      // create
       this.userService.create(val).subscribe({
         next: (res) => {
+          this.enregistrement = false;
           // Les accès (identifiant + mot de passe temporaire) ne sont montrés QU'ICI :
           // l'administrateur doit les communiquer à l'utilisateur avant de fermer.
           const u = res?.utilisateur;
@@ -301,25 +433,35 @@ export class UtilisateursComponent implements OnInit {
           this.loadUsers();
           this.closeModal();
         },
-        error: (err) => this.showMsg('Erreur lors de la création: ' + (err.error?.message || err.message))
+        error: (err) => {
+          this.enregistrement = false;
+          this.showMsg('Erreur lors de la création : ' + (err.error?.message || err.message));
+        }
       });
     }
   }
 
   deleteUser(user: User) {
+    if (!user.id || this.estMoi(user)) return;
+    const id = user.id;
     this.confirm.ask({
       title: 'Supprimer l\'utilisateur',
-      message: `Êtes-vous sûr de vouloir supprimer l'utilisateur ${user.prenom} ${user.nom} ? Cette action est irréversible.`,
+      message: `Supprimer définitivement le compte de ${this.nomCompte(user)} ? Cette action est irréversible — pour seulement bloquer l'accès, désactivez plutôt le compte.`,
       confirmText: 'Supprimer',
       danger: true
     }).subscribe(ok => {
       if (!ok) return;
-      this.userService.delete(user.id!).subscribe({
+      this.actionEnCours = id;
+      this.userService.delete(id).subscribe({
         next: () => {
+          this.actionEnCours = null;
+          this.users = this.users.filter(u => u.id !== id);
           this.showMsg('Utilisateur supprimé');
-          this.loadUsers();
         },
-        error: (err) => this.showMsg('Erreur de suppression')
+        error: (err) => {
+          this.actionEnCours = null;
+          this.showMsg('Suppression impossible : ' + (err.error?.message || err.message || 'erreur inconnue'));
+        }
       });
     });
   }

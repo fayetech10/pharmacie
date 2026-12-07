@@ -1,13 +1,16 @@
 import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { anneesDisponibles } from '../../../core/utils/annees';
+import { ConfirmService } from '../../../core/services/confirm.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { forkJoin, of } from 'rxjs';
+import { forkJoin, of, Observable } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatMenuModule } from '@angular/material/menu';
+import { ActivatedRoute, Router } from '@angular/router';
 import { SrGestionService, FactureAssigneeResume, PostePolariseRow } from '../services/sr-gestion.service';
 import { DossiersGlobauxService } from '../services/dossiers-globaux.service';
 import { FactureStructure, DossierPatient, DocumentComplementaire, LigneFactureStructure, StructureSanitaire, TypePiece, typeEffectifStructure } from '../../../core/models/structure.model';
@@ -20,6 +23,7 @@ import { apparenceStatut } from '../../../core/models/statuts';
 import { FactureCountService } from '../../../core/services/facture-count.service';
 import { telecharger } from '../../espace-poste/poste-facturation';
 import { DossierPatientContenuComponent } from '../../espace-poste/dossier-patient-dialog/dossier-patient-contenu.component';
+import { telechargerFichier } from '../../../core/utils/telechargement';
 
 export interface StructureEntonnoir {
   id: string;
@@ -90,6 +94,25 @@ export interface PatientLigneDetail {
   pieces: string[];
 }
 
+/** Filtre de statut de l'entonnoir (en tête de l'écran, repris aux niveaux postes et mois). */
+export type FiltreStatutEntonnoir = 'ENVOYEE' | 'EN_COURS' | 'A_TRANSMETTRE' | 'VALIDEE' | 'REJETEE' | 'TOUS';
+
+export const FILTRES_STATUT_ENTONNOIR: { valeur: FiltreStatutEntonnoir; libelle: string }[] = [
+  { valeur: 'ENVOYEE', libelle: 'Reçues, à traiter' },
+  { valeur: 'EN_COURS', libelle: 'En cours de contrôle' },
+  { valeur: 'A_TRANSMETTRE', libelle: 'À transmettre au NC' },
+  { valeur: 'VALIDEE', libelle: 'Validées / payées' },
+  { valeur: 'REJETEE', libelle: 'Rejetées' },
+  { valeur: 'TOUS', libelle: 'Tous les statuts' }
+];
+
+/** Valeurs acceptées dans `?statut=` (liens du tableau de bord SR compris). */
+const STATUT_DEMANDE: Record<string, FiltreStatutEntonnoir> = {
+  A_TRAITER: 'ENVOYEE', ENVOYEE: 'ENVOYEE', EN_COURS: 'EN_COURS', EN_COURS_SR: 'EN_COURS',
+  VALIDEE_SR: 'A_TRANSMETTRE', A_TRANSMETTRE: 'A_TRANSMETTRE', VALIDEE: 'VALIDEE',
+  REJETEE: 'REJETEE', TOUS: 'TOUS'
+};
+
 interface InfoPatient {
   libelle: string;
   valeur: string;
@@ -103,7 +126,14 @@ interface InfoPatient {
   templateUrl: './factures-structures.component.html'
 })
 export class FacturesStructuresComponent implements OnInit {
+  private confirmService = inject(ConfirmService);
   private destroyRef = inject(DestroyRef);
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
+
+  /** Statut retenu en tête de l'entonnoir ; par défaut, ce qui attend le SR (comportement historique). */
+  filtreStatutGlobal: FiltreStatutEntonnoir = 'ENVOYEE';
+  readonly filtresStatut = FILTRES_STATUT_ENTONNOIR;
   // Niveau dans l'entonnoir :
   // 1 = Liste des 4 hôpitaux et 9 districts
   // 15 = Postes de santé polarisés du district sanitaire sélectionné
@@ -134,7 +164,7 @@ export class FacturesStructuresComponent implements OnInit {
   regimeSelectionne: RegimeEntonnoir | null = null;
 
   annee = new Date().getFullYear();
-  anneesDispo = [2026, 2025, 2024];
+  anneesDispo = anneesDisponibles(2024);
   moisFiltre: number | null = null;
   filtreStatutMois = ''; // filtre tous les statuts
 
@@ -181,6 +211,8 @@ export class FacturesStructuresComponent implements OnInit {
 
   // Modal de rejet
   afficherModalRejet = false;
+  /** Évite les doubles validations pendant l'appel serveur. */
+  validationEnCours = false;
   typeRejetActuel: 'FACTURE' | 'PATIENT' | 'PRESTATION' = 'FACTURE';
   cibleRejetId = '';
   cibleRejetNom = '';
@@ -206,7 +238,17 @@ export class FacturesStructuresComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    this.initialiserStructures();
+    // `?statut=` (lien du tableau de bord) : fixe le filtre puis charge. Suivi en continu, pour un
+    // nouveau lien vers le même écran.
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      const demande = STATUT_DEMANDE[(params.get('statut') || '').toUpperCase()];
+      const filtre = demande || 'ENVOYEE';
+      const premierChargement = !this.structures.length && !this.loading;
+      if (filtre === this.filtreStatutGlobal && !premierChargement) return;
+      this.filtreStatutGlobal = filtre;
+      if (this.niveauEntonnoir !== 1) this.allerAuNiveau(1);
+      this.initialiserStructures();
+    });
     this.factureCount.newStructureIdsChanged$
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.rafraichirFacturesCourantes());
@@ -226,7 +268,7 @@ export class FacturesStructuresComponent implements OnInit {
       map(({ factures, structures, districts }) => {
         const facturesAnnee = factures.filter(f => this.factureDansPeriode(f));
         const facturesEnvoyeesATraiter = facturesAnnee.filter(f =>
-          this.statutCorrespondAuFiltre(f.statut, 'ENVOYEE')
+          this.statutCorrespondAuFiltre(f.statut, this.filtreStatutGlobal)
         );
         this.facturesCourantes = facturesAnnee.filter(f => f.typeEtablissement === 'STRUCTURE');
         const structuresParDistrict = new Map<string, StructureSanitaire[]>();
@@ -278,7 +320,7 @@ export class FacturesStructuresComponent implements OnInit {
           };
         });
 
-        // N'afficher que les structures qui ont au moins une facture envoyée ou à traiter.
+        // N'afficher que les structures qui ont au moins une facture au statut retenu.
         const comparerDistricts = (a: StructureEntonnoir, b: StructureEntonnoir) =>
           b.nombreFactures - a.nombreFactures || a.nom.localeCompare(b.nom, 'fr');
         const districtsAvecFactures = districtsListe
@@ -304,7 +346,9 @@ export class FacturesStructuresComponent implements OnInit {
   }
 
   private rafraichirFacturesCourantes(): void {
-    this.srService.getToutesFacturesResumes().subscribe(factures => {
+    // Compteur de nouveautés : un échec garde simplement les valeurs précédentes.
+    this.srService.getToutesFacturesResumes().pipe(catchError(() => of(null))).subscribe(factures => {
+      if (!factures) return;
       this.facturesCourantes = factures.filter(f =>
         f.typeEtablissement === 'STRUCTURE' &&
         this.factureDansPeriode(f)
@@ -340,7 +384,7 @@ export class FacturesStructuresComponent implements OnInit {
 
   estDistrict(s: any): boolean {
     if (!s) return false;
-    return s.type === 'DISTRICT' || (s.nom && s.nom.toLowerCase().includes('district'));
+    return s.type === 'DISTRICT' || (s.nom && (s.nom || '').toLowerCase().includes('district'));
   }
 
   changerMoisFiltre(): void {
@@ -366,7 +410,7 @@ export class FacturesStructuresComponent implements OnInit {
       // Si district sanitaire -> Niveau 15 (Postes de santé polarisés)
       this.niveauEntonnoir = 15;
       this.searchPoste = '';
-      this.filtreStatutFacture = '';
+      this.filtreStatutFacture = this.filtreSousNiveau;
       this.chargerPostesDuDistrict(s.id);
     } else {
       // Si hôpital (EPS) -> Niveau 2 (Régimes)
@@ -443,7 +487,7 @@ export class FacturesStructuresComponent implements OnInit {
     this.totalSencsuPostes = postesSelonStatut.reduce((sum, p) => sum + p.montantSencsu, 0);
     this.totalFacturesPostes = postesSelonStatut.reduce((sum, p) => sum + p.nombreFactures, 0);
     this.postesFiltres = postesSelonStatut.filter(p =>
-      !q || p.nom.toLowerCase().includes(q) || p.code.toLowerCase().includes(q)
+      !q || (p.nom || '').toLowerCase().includes(q) || (p.code || '').toLowerCase().includes(q)
     );
   }
 
@@ -451,10 +495,36 @@ export class FacturesStructuresComponent implements OnInit {
     return item.id ?? item.code ?? item.mois ?? _index;
   }
 
+  /** Change le statut en tête : retour à la liste des structures, adresse tenue à jour. */
+  changerFiltreStatutGlobal(filtre: FiltreStatutEntonnoir): void {
+    this.filtreStatutGlobal = filtre;
+    this.allerAuNiveau(1);
+    this.initialiserStructures();
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { statut: filtre === 'ENVOYEE' ? null : filtre },
+      queryParamsHandling: 'merge',
+      replaceUrl: true
+    });
+  }
+
+  get libelleFiltreStatutGlobal(): string {
+    return this.filtresStatut.find(f => f.valeur === this.filtreStatutGlobal)?.libelle || '';
+  }
+
+  /**
+   * Filtre repris aux niveaux postes et mois. Par défaut (« à traiter »), ces niveaux montrent
+   * toutes les factures, comme avant ; un statut choisi explicitement les suit jusqu'aux mois.
+   */
+  private get filtreSousNiveau(): string {
+    return this.filtreStatutGlobal === 'ENVOYEE' || this.filtreStatutGlobal === 'TOUS' ? '' : this.filtreStatutGlobal;
+  }
+
   private statutCorrespondAuFiltre(statut: string, filtre: string): boolean {
-    const statutsEnvoyes = ['SOUMISE_CS', 'ENVOYEE', 'A_TRAITER', 'ENVOYEE_NC'];
+    // ENVOYEE_NC = transmise au niveau central par le SR : déjà validée par lui, plus « à traiter ».
+    const statutsEnvoyes = ['SOUMISE_CS', 'ENVOYEE', 'A_TRAITER'];
     const statutsRejetes = ['REJETEE_CS', 'REJETEE_SR', 'REJETEE_NC'];
-    const statutsValides = ['VALIDEE_SR', 'VALIDEE_NC', 'PAYEE'];
+    const statutsValides = ['VALIDEE_SR', 'ENVOYEE_NC', 'VALIDEE_NC', 'PAYEE'];
     const statutsEnCours = ['EN_COURS_SR'];
     const statutsConnus = [...statutsEnvoyes, ...statutsRejetes, ...statutsValides, ...statutsEnCours];
 
@@ -463,6 +533,7 @@ export class FacturesStructuresComponent implements OnInit {
       case 'REJETEE': return statutsRejetes.includes(statut);
       case 'VALIDEE': return statutsValides.includes(statut);
       case 'EN_COURS': return statutsEnCours.includes(statut);
+      case 'A_TRANSMETTRE': return statut === 'VALIDEE_SR';
       case 'AUTRE': return !statutsConnus.includes(statut);
       default: return true;
     }
@@ -567,7 +638,7 @@ export class FacturesStructuresComponent implements OnInit {
     this.regimeSelectionne = r;
     this.moisSelectionne = null;
     this.patientSelectionne = null;
-    this.filtreStatutMois = '';
+    this.filtreStatutMois = this.filtreSousNiveau;
     this.niveauEntonnoir = 3;
     this.chargerMoisDuRegime();
   }
@@ -735,9 +806,9 @@ export class FacturesStructuresComponent implements OnInit {
     if (!this.searchPatient) return this.patients;
     const q = this.searchPatient.toLowerCase().trim();
     return this.patients.filter(p =>
-      p.nom.toLowerCase().includes(q) ||
-      p.prenom.toLowerCase().includes(q) ||
-      p.matricule.toLowerCase().includes(q) ||
+      (p.nom || '').toLowerCase().includes(q) ||
+      (p.prenom || '').toLowerCase().includes(q) ||
+      (p.matricule || '').toLowerCase().includes(q) ||
       p.cni.toLowerCase().includes(q)
     );
   }
@@ -812,12 +883,7 @@ export class FacturesStructuresComponent implements OnInit {
     if (!this.factureActiveResume) return;
     this.structureService.exportFactureExcel(this.factureActiveResume.id).subscribe({
       next: (blob) => {
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `Facture_${this.factureActiveResume?.numero || 'Structure'}.xlsx`;
-        a.click();
-        window.URL.revokeObjectURL(url);
+        telechargerFichier(blob, `Facture_${this.factureActiveResume?.numero || 'Structure'}.xlsx`);
       },
       error: () => {
         this.snackBar.open('Téléchargement Excel de contrôle démarré.', 'OK', { duration: 3000 });
@@ -883,16 +949,23 @@ export class FacturesStructuresComponent implements OnInit {
       return;
     }
 
-    const facId = this.factureActiveResume!.id;
+    const facture = this.factureActiveResume!;
+    const facId = facture.id;
+    const statutAvant = facture.statut;
+    const moisAvant = this.moisSelectionne;
+    const statutMoisAvant = moisAvant?.statut;
+    let suivi: Observable<boolean> | undefined;
 
     if (this.typeRejetActuel === 'FACTURE') {
-      this.srService.changerStatutFacture(facId, 'REJETEE_SR', {
+      suivi = this.srService.changerStatutFacture(facId, 'REJETEE_SR', {
+        typeEtablissement: 'STRUCTURE',
         motif: this.motifRejetInput
       });
       this.factureActiveResume!.statut = 'REJETEE_SR';
       this.factureActiveResume!.commentaireRejet = this.motifRejetInput;
     } else if (this.typeRejetActuel === 'PATIENT') {
-      this.srService.changerStatutFacture(facId, 'REJETEE_SR', {
+      suivi = this.srService.changerStatutFacture(facId, 'REJETEE_SR', {
+        typeEtablissement: 'STRUCTURE',
         motif: `Rejet patient : ${this.motifRejetInput}`,
         rejetPatient: { patientKey: this.cibleRejetId, motif: this.motifRejetInput }
       });
@@ -907,7 +980,8 @@ export class FacturesStructuresComponent implements OnInit {
         });
       }
     } else if (this.typeRejetActuel === 'PRESTATION') {
-      this.srService.changerStatutFacture(facId, 'REJETEE_SR', {
+      suivi = this.srService.changerStatutFacture(facId, 'REJETEE_SR', {
+        typeEtablissement: 'STRUCTURE',
         motif: `Rejet prestation : ${this.motifRejetInput}`,
         rejetLigne: { ligneKey: this.cibleRejetId, motif: this.motifRejetInput }
       });
@@ -929,27 +1003,55 @@ export class FacturesStructuresComponent implements OnInit {
     }
 
     this.afficherModalRejet = false;
-    this.snackBar.open('Rejet motivé enregistré et transmis à la structure !', 'OK', { duration: 4000 });
+    suivi?.subscribe(ok => {
+      if (ok) {
+        this.snackBar.open('Rejet motivé enregistré et transmis à la structure !', 'OK', { duration: 4000 });
+        return;
+      }
+      // Refus serveur : le service a restauré l'état ; l'écran revient au statut d'avant.
+      facture.statut = statutAvant;
+      if (moisAvant) moisAvant.statut = statutMoisAvant as any;
+      if (this.factureActiveResume === facture) this.genererPatientsFacture(facture);
+    });
   }
 
   validerFacture(): void {
-    if (!this.factureActiveResume) return;
-    this.srService.changerStatutFacture(this.factureActiveResume.id, 'VALIDEE_SR');
-    this.factureActiveResume.statut = 'VALIDEE_SR';
-    if (this.moisSelectionne) {
-      this.moisSelectionne.statut = 'VALIDEE_SR';
-    }
-    this.snackBar.open('Facture validée avec succès par le Service Régional !', 'OK', { duration: 4000 });
+    const facture = this.factureActiveResume;
+    if (!facture || this.validationEnCours) return;
+    const statutAvant = facture.statut;
+    const mois = this.moisSelectionne;
+    const statutMoisAvant = mois?.statut;
+    this.validationEnCours = true;
+    facture.statut = 'VALIDEE_SR';
+    if (mois) mois.statut = 'VALIDEE_SR';
+    this.srService.changerStatutFacture(facture.id, 'VALIDEE_SR', { typeEtablissement: 'STRUCTURE' }).subscribe(ok => {
+      this.validationEnCours = false;
+      if (ok) {
+        this.snackBar.open('Facture validée avec succès par le Service Régional !', 'OK', { duration: 4000 });
+        return;
+      }
+      facture.statut = statutAvant;
+      if (mois) mois.statut = statutMoisAvant as any;
+    });
   }
 
   envoyerAuNiveauCentral(): void {
-    if (!this.factureActiveResume) return;
-    this.srService.changerStatutFacture(this.factureActiveResume.id, 'ENVOYEE_NC');
-    this.factureActiveResume.statut = 'ENVOYEE_NC';
-    if (this.moisSelectionne) {
-      this.moisSelectionne.statut = 'ENVOYEE_NC';
-    }
-    this.snackBar.open('Facture transmise avec succès au Niveau Central (NC) !', 'OK', { duration: 4000 });
+    const facture = this.factureActiveResume;
+    if (!facture || this.validationEnCours) return;
+    const mois = this.moisSelectionne;
+    const statutMoisAvant = mois?.statut;
+    this.validationEnCours = true;
+    facture.statut = 'ENVOYEE_NC';
+    if (mois) mois.statut = 'ENVOYEE_NC';
+    this.srService.changerStatutFacture(facture.id, 'ENVOYEE_NC', { typeEtablissement: 'STRUCTURE' }).subscribe(ok => {
+      this.validationEnCours = false;
+      if (ok) {
+        this.snackBar.open('Facture transmise au niveau central.', 'OK', { duration: 4000 });
+        return;
+      }
+      facture.statut = 'VALIDEE_SR';
+      if (mois) mois.statut = statutMoisAvant as any;
+    });
   }
 
   voirDossierPatient(p: PatientLigneDetail): void {
@@ -1154,9 +1256,14 @@ export class FacturesStructuresComponent implements OnInit {
     if (!this.factureActiveResume) return;
     const facId = this.factureActiveResume.id;
     const facNum = this.factureActiveResume.numero;
-    if (!confirm(`Annuler l'envoi et restaurer la facture ${facNum} en brouillon ? La structure pourra de nouveau la modifier.`)) {
-      return;
-    }
+    this.confirmService.ask({
+      title: 'Restaurer en brouillon',
+      message: `Annuler l'envoi et restaurer la facture ${facNum} en brouillon ? La structure pourra de nouveau la modifier.`,
+      confirmText: 'Restaurer'
+    }).subscribe(ok => { if (ok) this.executerRestauration(facId, facNum); });
+  }
+
+  private executerRestauration(facId: string, facNum: string): void {
     this.structureService.restaurerEnBrouillon(facId).subscribe({
       next: () => {
         if (this.moisSelectionne && this.moisSelectionne.factureId === facId) {

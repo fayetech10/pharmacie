@@ -2,44 +2,101 @@
       <!-- En-tête -->
       <app-page-header>
         <div page-header-title>
-          <h1>{{ isRegional ? 'Gestion des agents BCSU' : 'Gestion des Utilisateurs' }}</h1>
+          <h1>{{ isRegional ? 'Gestion des agents BCSU' : 'Gestion des utilisateurs' }}</h1>
+          <p *ngIf="!chargement && users.length">
+            {{ sumUsers | number:'1.0-0':'fr' }} compte(s) · {{ sumActifs | number:'1.0-0':'fr' }} actif(s)<ng-container *ngIf="sumInactifs"> · {{ sumInactifs | number:'1.0-0':'fr' }} désactivé(s)</ng-container>
+          </p>
         </div>
         <div class="page-head-actions" page-header-actions>
-          <button class="btn btn-primary" (click)="openAddModal()">
+          <button type="button" class="btn btn-primary" (click)="openAddModal()">
             <mat-icon>person_add</mat-icon> {{ isRegional ? 'Ajouter un agent BCSU' : 'Ajouter un utilisateur' }}
           </button>
         </div>
       </app-page-header>
 
-      <!-- Bandeau de synthèse -->
-      <div class="summary-strip" *ngIf="users.length">
-        <div class="sum-pill">
-          <div class="sum-ic blue"><mat-icon>group</mat-icon></div>
-          <div class="sum-body"><span class="sum-val">{{ sumUsers | number:'1.0-0':'fr' }}</span><span class="sum-cap">Utilisateurs</span></div>
+      <!-- Barre de recherche et filtres -->
+      <div class="flex flex-col gap-3 mb-4" *ngIf="!chargement && users.length">
+        <div class="flex flex-wrap items-end gap-3">
+          <div class="relative flex-1 min-w-[220px] max-w-[460px]">
+            <mat-icon class="absolute left-3 top-1/2 -translate-y-1/2 !text-[20px] !w-5 !h-5 text-text-muted pointer-events-none">search</mat-icon>
+            <input type="search" class="w-full h-11 rounded-lg pl-10 pr-3 text-sm" [(ngModel)]="recherche"
+                   placeholder="Nom, identifiant, téléphone, structure…" aria-label="Rechercher un utilisateur">
+          </div>
+          <label class="flex flex-col gap-1 min-w-[150px]">
+            <span class="text-xs font-semibold text-text-secondary">Statut</span>
+            <select class="h-11 rounded px-3 text-sm cursor-pointer" [(ngModel)]="filtreStatut">
+              <option value="">Tous</option>
+              <option value="actif">Actifs</option>
+              <option value="inactif">Désactivés</option>
+            </select>
+          </label>
+          <button *ngIf="filtresActifs" type="button"
+                  class="h-11 inline-flex items-center gap-1.5 rounded-lg border-0 bg-transparent px-3 text-[13px] font-semibold text-primary cursor-pointer hover:bg-primary-light"
+                  (click)="reinitialiserFiltres()">
+            <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">filter_alt_off</mat-icon> Effacer
+          </button>
         </div>
-        <div class="sum-pill">
-          <div class="sum-ic green"><mat-icon>local_pharmacy</mat-icon></div>
-          <div class="sum-body"><span class="sum-val">{{ sumPharmaciens | number:'1.0-0':'fr' }}</span><span class="sum-cap">Pharmaciens</span></div>
+
+        <!-- Puces de rôle (masquées pour le service régional, qui ne gère que des agents BCSU) -->
+        <div *ngIf="!isRegional && rolesPresents.length > 1" class="flex flex-wrap gap-2" role="group" aria-label="Filtrer par rôle">
+          <button type="button"
+                  class="inline-flex items-center gap-1.5 h-8 px-3 rounded-full border text-[12.5px] font-semibold cursor-pointer transition-colors"
+                  [ngClass]="!filtreRole ? 'bg-primary border-primary text-white' : 'bg-white border-border text-text-secondary hover:border-primary hover:text-primary'"
+                  [attr.aria-pressed]="!filtreRole" (click)="filtreRole = ''">
+            Tous <span class="tabular-nums opacity-80">{{ sumUsers }}</span>
+          </button>
+          <button type="button" *ngFor="let r of rolesPresents"
+                  class="inline-flex items-center gap-1.5 h-8 px-3 rounded-full border text-[12.5px] font-semibold cursor-pointer transition-colors"
+                  [ngClass]="filtreRole === r.role ? 'bg-primary border-primary text-white' : 'bg-white border-border text-text-secondary hover:border-primary hover:text-primary'"
+                  [attr.aria-pressed]="filtreRole === r.role" (click)="filtreRole = filtreRole === r.role ? '' : r.role">
+            {{ getRoleLabel(r.role) }} <span class="tabular-nums opacity-80">{{ r.nombre }}</span>
+          </button>
         </div>
-        <div class="sum-pill">
-          <div class="sum-ic violet"><mat-icon>verified_user</mat-icon></div>
-          <div class="sum-body"><span class="sum-val">{{ sumActifs | number:'1.0-0':'fr' }}</span><span class="sum-cap">Comptes actifs</span></div>
+
+        <p *ngIf="filtresActifs" class="m-0 text-[13px] text-text-secondary" aria-live="polite">
+          {{ usersFiltres.length }} résultat(s) sur {{ sumUsers }}
+        </p>
+      </div>
+
+      <!-- Chargement -->
+      <div *ngIf="chargement" class="section-card" aria-busy="true" aria-label="Chargement des utilisateurs">
+        <div *ngFor="let i of [1, 2, 3, 4, 5]" class="flex items-center gap-3 px-5 py-4 border-b border-border-light last:border-b-0">
+          <span class="h-[38px] w-[38px] rounded-full bg-border-light animate-pulse"></span>
+          <span class="flex-1 space-y-2">
+            <span class="block h-3 w-40 rounded bg-border-light animate-pulse"></span>
+            <span class="block h-2.5 w-28 rounded bg-border-light animate-pulse"></span>
+          </span>
+          <span class="h-5 w-24 rounded-full bg-border-light animate-pulse max-md:hidden"></span>
         </div>
       </div>
 
+      <!-- Erreur de chargement -->
+      <div *ngIf="!chargement && erreurChargement && !users.length" class="empty-state" role="alert">
+        <mat-icon>cloud_off</mat-icon>
+        <p>La liste des utilisateurs n'a pas pu être chargée.</p>
+        <button type="button" class="btn btn-outline" (click)="loadUsers()"><mat-icon>refresh</mat-icon> Réessayer</button>
+      </div>
+
+      <ng-container *ngIf="!chargement && !(erreurChargement && !users.length)">
+
       <!-- Tableau (desktop / tablette large) -->
       <mat-card class="table-card desktop-only">
-        <table mat-table [dataSource]="users | paginer: pgU.page : pgU.taille" class="w-100">
+        <div class="overflow-x-auto">
+        <table mat-table [dataSource]="usersFiltres | paginer: pgU.page : pgU.taille" class="w-100 min-w-[720px]">
           <ng-container matColumnDef="name">
             <th mat-header-cell *matHeaderCellDef> Utilisateur </th>
             <td mat-cell *matCellDef="let u">
-              <div class="flex items-center gap-3 py-2">
-                <div class="w-[38px] h-[38px] rounded-full text-white flex items-center justify-center text-[13px] font-bold uppercase bg-gradient-to-br from-primary to-accent shrink-0">
-                   {{ u.prenom.charAt(0) }}{{ u.nom.charAt(0) }}
+              <div class="flex items-center gap-3 py-2 min-w-0">
+                <div class="w-[38px] h-[38px] rounded-full text-white flex items-center justify-center text-[13px] font-bold uppercase bg-gradient-to-br from-primary to-accent shrink-0"
+                     [class.opacity-50]="u.actif === false" aria-hidden="true">
+                  {{ initiales(u) }}
                 </div>
-                <div>
-                  <span class="font-semibold text-text-primary block">{{ u.prenom }} {{ u.nom }}</span>
-                  <span class="text-xs text-text-secondary block">
+                <div class="min-w-0">
+                  <span class="font-semibold text-text-primary block truncate">
+                    {{ nomAffiche(u) }}
+                    <span *ngIf="estMoi(u)" class="ml-1 inline-flex px-1.5 py-px rounded text-[10.5px] font-semibold bg-primary-light text-primary align-middle">Vous</span>
+                  </span>
+                  <span class="text-xs text-text-secondary block truncate">
                     <span class="font-medium">{{ u.username || u.email }}</span>
                     <span *ngIf="u.email && u.email !== u.username" class="text-text-muted"> · {{ u.email }}</span>
                   </span>
@@ -51,7 +108,7 @@
           <ng-container matColumnDef="role">
             <th mat-header-cell *matHeaderCellDef> Rôle </th>
             <td mat-cell *matCellDef="let u">
-              <span class="inline-flex py-1 px-2.5 rounded-[20px] text-[11px] font-semibold uppercase tracking-[0.03em]" [ngClass]="roleBadgeClass(u.role)">
+              <span class="inline-flex py-1 px-2.5 rounded-[20px] text-[11px] font-semibold uppercase tracking-[0.03em] whitespace-nowrap" [ngClass]="roleBadgeClass(u.role)">
                 {{ getRoleLabel(u.role) }}
               </span>
             </td>
@@ -59,70 +116,81 @@
 
           <ng-container matColumnDef="region">
             <th mat-header-cell *matHeaderCellDef> Région </th>
-            <td mat-cell *matCellDef="let u"> {{ getRegionNom(u.regionId) }} </td>
+            <td mat-cell *matCellDef="let u" [class.text-text-muted]="getRegionNom(u.regionId) === '-'"> {{ getRegionNom(u.regionId) }} </td>
           </ng-container>
 
           <ng-container matColumnDef="pharmacie">
-            <th mat-header-cell *matHeaderCellDef> Structure rattachée </th>
-            <td mat-cell *matCellDef="let u"> {{ getRattachementNom(u) }} </td>
+            <th mat-header-cell *matHeaderCellDef> Rattachement </th>
+            <td mat-cell *matCellDef="let u" [class.text-text-muted]="getRattachementNom(u) === '-'"> {{ getRattachementNom(u) }} </td>
           </ng-container>
 
           <ng-container matColumnDef="statut">
             <th mat-header-cell *matHeaderCellDef> Statut </th>
             <td mat-cell *matCellDef="let u">
-              <span class="inline-flex items-center gap-1.5 text-[13px] font-medium" [ngClass]="u.actif ? 'text-primary' : 'text-text-muted'">
-                <span class="w-2 h-2 rounded-full" [ngClass]="u.actif ? 'bg-primary' : 'bg-slate-400'"></span>
-                {{ u.actif ? 'Actif' : 'Inactif' }}
+              <span class="inline-flex items-center gap-1.5 text-[13px] font-medium whitespace-nowrap" [ngClass]="u.actif !== false ? 'text-primary' : 'text-text-muted'">
+                <span class="w-2 h-2 rounded-full" [ngClass]="u.actif !== false ? 'bg-primary' : 'bg-slate-400'"></span>
+                {{ u.actif !== false ? 'Actif' : 'Désactivé' }}
               </span>
             </td>
           </ng-container>
 
           <ng-container matColumnDef="actions">
-            <th mat-header-cell *matHeaderCellDef> </th>
+            <th mat-header-cell *matHeaderCellDef><span class="sr-only">Actions</span></th>
             <td mat-cell *matCellDef="let u">
-              <div class="action-group">
-                <button class="action-btn" (click)="openEditModal(u)" title="Modifier">
+              <div class="action-group justify-end">
+                <button type="button" class="action-btn" (click)="openEditModal(u)" title="Modifier" [attr.aria-label]="'Modifier ' + nomAffiche(u)">
                   <mat-icon>edit</mat-icon>
                 </button>
                 <ng-container *ngIf="!estMoi(u)">
-                  <button class="action-btn" (click)="reinitialiserMotDePasse(u)" [disabled]="actionEnCours === u.id"
-                          title="Réinitialiser le mot de passe">
+                  <button type="button" class="action-btn" (click)="reinitialiserMotDePasse(u)" [disabled]="actionEnCours === u.id"
+                          title="Réinitialiser le mot de passe" [attr.aria-label]="'Réinitialiser le mot de passe de ' + nomAffiche(u)">
                     <mat-icon>lock_reset</mat-icon>
                   </button>
-                  <button class="action-btn" (click)="basculerActivation(u)" [disabled]="actionEnCours === u.id"
-                          [title]="u.actif ? 'Désactiver' : 'Réactiver'">
-                    <mat-icon>{{ u.actif ? 'toggle_on' : 'toggle_off' }}</mat-icon>
+                  <button type="button" class="action-btn" (click)="basculerActivation(u)" [disabled]="actionEnCours === u.id"
+                          [title]="u.actif !== false ? 'Désactiver' : 'Réactiver'"
+                          [attr.aria-label]="(u.actif !== false ? 'Désactiver ' : 'Réactiver ') + nomAffiche(u)">
+                    <mat-icon>{{ u.actif !== false ? 'toggle_on' : 'toggle_off' }}</mat-icon>
+                  </button>
+                  <button type="button" class="action-btn danger" (click)="deleteUser(u)" [disabled]="actionEnCours === u.id"
+                          title="Supprimer" [attr.aria-label]="'Supprimer ' + nomAffiche(u)">
+                    <mat-icon>delete</mat-icon>
                   </button>
                 </ng-container>
-                <button class="action-btn danger" (click)="deleteUser(u)" title="Supprimer">
-                  <mat-icon>delete</mat-icon>
-                </button>
               </div>
             </td>
           </ng-container>
 
           <tr mat-header-row *matHeaderRowDef="['name', 'role', 'region', 'pharmacie', 'statut', 'actions']"></tr>
-          <tr mat-row *matRowDef="let row; columns: ['name', 'role', 'region', 'pharmacie', 'statut', 'actions'];"></tr>
+          <tr mat-row *matRowDef="let row; columns: ['name', 'role', 'region', 'pharmacie', 'statut', 'actions'];"
+              [class.opacity-70]="row.actif === false"></tr>
+          <tr class="mat-row" *matNoDataRow>
+            <td class="text-center !p-8 text-text-secondary" colspan="6">
+              <ng-container *ngIf="filtresActifs; else aucunUtilisateur">
+                Aucun utilisateur ne correspond aux filtres.
+                <button type="button" class="ml-1 border-0 bg-transparent p-0 font-semibold text-primary underline underline-offset-2 cursor-pointer"
+                        (click)="reinitialiserFiltres()">Effacer les filtres</button>
+              </ng-container>
+              <ng-template #aucunUtilisateur>Aucun utilisateur enregistré.</ng-template>
+            </td>
+          </tr>
         </table>
-        <div class="empty-state" *ngIf="users.length === 0">
-          <mat-icon>people_outline</mat-icon>
-          <p>Aucun utilisateur enregistré</p>
         </div>
       </mat-card>
 
       <!-- Cartes mobiles (≤ 768px) -->
-      <div class="m-cards" *ngIf="users.length">
-        <div class="m-card clickable" *ngFor="let u of users | paginer: pgU.page : pgU.taille"
+      <div class="m-cards" *ngIf="usersFiltres.length">
+        <div class="m-card clickable" *ngFor="let u of usersFiltres | paginer: pgU.page : pgU.taille"
              (click)="openEditModal(u)" role="button" tabindex="0"
              (keydown.enter)="openEditModal(u)"
-             [attr.aria-label]="'Modifier ' + u.prenom + ' ' + u.nom">
+             [class.opacity-70]="u.actif === false"
+             [attr.aria-label]="'Modifier ' + nomAffiche(u)">
           <div class="m-card-top">
             <div class="flex items-center gap-3 min-w-0">
-              <div class="w-[38px] h-[38px] rounded-full text-white flex items-center justify-center text-[13px] font-bold uppercase bg-gradient-to-br from-primary to-accent shrink-0">
-                {{ u.prenom.charAt(0) }}{{ u.nom.charAt(0) }}
+              <div class="w-[38px] h-[38px] rounded-full text-white flex items-center justify-center text-[13px] font-bold uppercase bg-gradient-to-br from-primary to-accent shrink-0" aria-hidden="true">
+                {{ initiales(u) }}
               </div>
               <div class="min-w-0">
-                <div class="m-title">{{ u.prenom }} {{ u.nom }}</div>
+                <div class="m-title">{{ nomAffiche(u) }}<span *ngIf="estMoi(u)" class="ml-1 text-[11px] font-semibold text-primary">(vous)</span></div>
                 <div class="m-sub break-words">{{ u.username || u.email }}</div>
               </div>
             </div>
@@ -143,21 +211,21 @@
                     <span>Réinitialiser mot de passe</span>
                   </button>
                   <button mat-menu-item (click)="basculerActivation(u)" [disabled]="actionEnCours === u.id">
-                    <mat-icon>{{ u.actif ? 'toggle_off' : 'toggle_on' }}</mat-icon>
-                    <span>{{ u.actif ? 'Désactiver' : 'Réactiver' }}</span>
+                    <mat-icon>{{ u.actif !== false ? 'toggle_off' : 'toggle_on' }}</mat-icon>
+                    <span>{{ u.actif !== false ? 'Désactiver' : 'Réactiver' }}</span>
+                  </button>
+                  <button mat-menu-item class="menu-item-danger" (click)="deleteUser(u)" [disabled]="actionEnCours === u.id">
+                    <mat-icon class="!text-warn">delete</mat-icon>
+                    <span class="text-warn">Supprimer</span>
                   </button>
                 </ng-container>
-                <button mat-menu-item class="menu-item-danger" (click)="deleteUser(u)">
-                  <mat-icon class="!text-warn">delete</mat-icon>
-                  <span class="text-warn">Supprimer</span>
-                </button>
               </mat-menu>
             </div>
           </div>
           <div class="m-row">
             <span class="inline-flex py-1 px-2.5 rounded-[20px] text-[11px] font-semibold uppercase tracking-[0.03em]" [ngClass]="roleBadgeClass(u.role)">{{ getRoleLabel(u.role) }}</span>
-            <span class="inline-flex items-center gap-1.5 text-[13px] font-medium" [ngClass]="u.actif ? 'text-primary' : 'text-text-muted'">
-              <span class="w-2 h-2 rounded-full" [ngClass]="u.actif ? 'bg-primary' : 'bg-slate-400'"></span>{{ u.actif ? 'Actif' : 'Inactif' }}
+            <span class="inline-flex items-center gap-1.5 text-[13px] font-medium" [ngClass]="u.actif !== false ? 'text-primary' : 'text-text-muted'">
+              <span class="w-2 h-2 rounded-full" [ngClass]="u.actif !== false ? 'bg-primary' : 'bg-slate-400'"></span>{{ u.actif !== false ? 'Actif' : 'Désactivé' }}
             </span>
           </div>
           <div class="m-row" *ngIf="getRegionNom(u.regionId) !== '-' || getRattachementNom(u) !== '-'">
@@ -170,24 +238,28 @@
           </div>
         </div>
       </div>
-      <app-pagination #pgU [total]="users.length"></app-pagination>
 
       <!-- État vide (mobile) -->
-      <div class="empty-state md:!hidden" *ngIf="users.length === 0">
-        <mat-icon>people_outline</mat-icon>
-        <p>Aucun utilisateur enregistré</p>
+      <div class="empty-state md:!hidden" *ngIf="usersFiltres.length === 0">
+        <mat-icon>{{ filtresActifs ? 'search_off' : 'people_outline' }}</mat-icon>
+        <p>{{ filtresActifs ? 'Aucun utilisateur ne correspond aux filtres.' : 'Aucun utilisateur enregistré' }}</p>
+        <button *ngIf="filtresActifs" type="button" class="btn btn-outline" (click)="reinitialiserFiltres()">Effacer les filtres</button>
       </div>
 
+      </ng-container>
+
+      <div [hidden]="chargement"><app-pagination #pgU [total]="usersFiltres.length"></app-pagination></div>
+
       <!-- Modal Form -->
-      <div class="modal-overlay" *ngIf="showModal">
-        <mat-card class="modal-card">
+      <div class="modal-overlay" *ngIf="showModal" (click)="$event.target === $event.currentTarget && !enregistrement && closeModal()">
+        <mat-card class="modal-card" role="dialog" aria-modal="true" aria-labelledby="titre-modale-utilisateur">
           <div class="modal-header">
-            <h2>{{ isEditMode ? 'Modifier' : 'Ajouter' }} {{ isRegional ? 'un agent BCSU' : 'un utilisateur' }}</h2>
-            <button class="close-btn" (click)="closeModal()" type="button" aria-label="Fermer">
+            <h2 id="titre-modale-utilisateur">{{ isEditMode ? 'Modifier' : 'Ajouter' }} {{ isRegional ? 'un agent BCSU' : 'un utilisateur' }}</h2>
+            <button class="close-btn" (click)="closeModal()" type="button" aria-label="Fermer" [disabled]="enregistrement">
               <mat-icon>close</mat-icon>
             </button>
           </div>
-          <form [formGroup]="userForm" (ngSubmit)="onSubmit()">
+          <form [formGroup]="userForm" (ngSubmit)="onSubmit()" novalidate>
             <div class="modal-body">
               <!-- Rôle masqué si c'est Service Régional (rôle forcé à BCSU) -->
               <mat-form-field appearance="outline" class="w-100" *ngIf="!isRegional">
@@ -197,22 +269,25 @@
                     {{ getRoleLabel(r) }}
                   </mat-option>
                 </mat-select>
+                <mat-hint *ngIf="!isEditMode">Districts, postes et centres de santé : créer l'accès depuis leur écran.</mat-hint>
               </mat-form-field>
 
               <div class="form-row" *ngIf="userForm.get('role')?.value !== 'SERVICE_REGIONAL'">
                 <mat-form-field appearance="outline" class="flex-grow">
                   <mat-label>Prénom</mat-label>
-                  <input matInput formControlName="prenom" placeholder="Ex: Ousmane">
+                  <input matInput formControlName="prenom" placeholder="Ex: Ousmane" autocomplete="off">
+                  <mat-error *ngIf="invalide('prenom')">Le prénom est obligatoire</mat-error>
                 </mat-form-field>
                 <mat-form-field appearance="outline" class="flex-grow">
                   <mat-label>Nom</mat-label>
-                  <input matInput formControlName="nom" placeholder="Ex: Diop">
+                  <input matInput formControlName="nom" placeholder="Ex: Diop" autocomplete="off">
+                  <mat-error *ngIf="invalide('nom')">Le nom est obligatoire</mat-error>
                 </mat-form-field>
               </div>
 
               <mat-form-field appearance="outline" class="w-100" *ngIf="userForm.get('role')?.value !== 'SERVICE_REGIONAL'">
                 <mat-label>Téléphone</mat-label>
-                <input matInput type="tel" formControlName="telephone" placeholder="Ex: 77 123 45 67">
+                <input matInput type="tel" formControlName="telephone" placeholder="Ex: 77 123 45 67" autocomplete="off">
               </mat-form-field>
 
               <div class="flex items-start gap-2 p-3 rounded-lg bg-primary-light text-primary text-[13px] leading-snug" *ngIf="!isEditMode">
@@ -223,22 +298,27 @@
 
 
               <!-- Région masquée si c'est Service Régional (région forcée à celle du SR connecté) -->
-              <mat-form-field appearance="outline" class="w-100" *ngIf="!isRegional && (userForm.get('role')?.value === 'SERVICE_REGIONAL' || userForm.get('role')?.value === 'PHARMACIEN' || userForm.get('role')?.value === 'BCSU')">
+              <mat-form-field appearance="outline" class="w-100"
+                              *ngIf="!isRegional && ['SERVICE_REGIONAL', 'CONTROLEUR', 'PHARMACIEN', 'BCSU'].includes(userForm.get('role')?.value)">
                 <mat-label>Région</mat-label>
-                <mat-select formControlName="regionId">
+                <mat-select formControlName="regionId" (selectionChange)="onRegionChange()">
                   <mat-option *ngFor="let r of regions" [value]="r.id">
                     {{ r.nom }}
                   </mat-option>
                 </mat-select>
+                <mat-error *ngIf="invalide('regionId')">Choisissez une région</mat-error>
               </mat-form-field>
 
               <mat-form-field appearance="outline" class="w-100" *ngIf="userForm.get('role')?.value === 'PHARMACIEN'">
                 <mat-label>Pharmacie</mat-label>
                 <mat-select formControlName="pharmacieId">
-                  <mat-option *ngFor="let p of pharmacies" [value]="p.id">
+                  <mat-option *ngFor="let p of pharmaciesDeLaRegion" [value]="p.id">
                     {{ p.nom }}
                   </mat-option>
                 </mat-select>
+                <mat-hint *ngIf="!userForm.get('regionId')?.value">Choisissez d'abord une région pour réduire la liste.</mat-hint>
+                <mat-hint *ngIf="userForm.get('regionId')?.value && !pharmaciesDeLaRegion.length">Aucune pharmacie dans cette région.</mat-hint>
+                <mat-error *ngIf="invalide('pharmacieId')">Choisissez une pharmacie</mat-error>
               </mat-form-field>
 
               <mat-form-field appearance="outline" class="w-100" *ngIf="userForm.get('role')?.value === 'BCSU'">
@@ -258,11 +338,15 @@
                     {{ s.nom }}
                   </mat-option>
                 </mat-select>
+                <mat-error *ngIf="invalide('structureSanitaireId')">Choisissez une structure</mat-error>
               </mat-form-field>
             </div>
             <div class="modal-footer">
-              <button class="btn btn-outline" type="button" (click)="closeModal()">Annuler</button>
-              <button class="btn btn-primary" type="submit" [disabled]="userForm.invalid">Enregistrer</button>
+              <button class="btn btn-outline" type="button" (click)="closeModal()" [disabled]="enregistrement">Annuler</button>
+              <button class="btn btn-primary" type="submit" [disabled]="enregistrement">
+                <mat-icon *ngIf="enregistrement" class="animate-spin">autorenew</mat-icon>
+                {{ enregistrement ? 'Enregistrement…' : (isEditMode ? 'Enregistrer' : 'Créer le compte') }}
+              </button>
             </div>
           </form>
         </mat-card>

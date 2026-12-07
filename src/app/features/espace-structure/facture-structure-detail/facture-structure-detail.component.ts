@@ -142,6 +142,26 @@ export class FactureStructureDetailComponent implements OnInit {
     return !!this.facture && this.facture.statut === 'ENVOYEE' && this.auth.isServiceRegional();
   }
 
+  /** Le service régional transmet au niveau central une facture qu'il a validée. */
+  get canTransmettre(): boolean {
+    return !!this.facture && this.facture.statut === 'VALIDEE_SR' && this.auth.isServiceRegional();
+  }
+
+  /** Après un rejet du central, le service régional la renvoie à la structure ou au central. */
+  get canRelayerRejetCentral(): boolean {
+    return !!this.facture && this.facture.statut === 'REJETEE_NC' && this.auth.isServiceRegional();
+  }
+
+  /** Le niveau central valide ou rejette une facture que le service régional lui a transmise. */
+  get canReviewCentral(): boolean {
+    return !!this.facture && this.facture.statut === 'ENVOYEE_NC' && this.auth.isServiceCentral();
+  }
+
+  /** Le niveau central enregistre le paiement d'une facture qu'il a validée. */
+  get canPayer(): boolean {
+    return !!this.facture && this.facture.statut === 'VALIDEE_NC' && this.auth.isServiceCentral();
+  }
+
   /**
    * Le DISTRICT valide ou rejette la facture d'un poste de son district (SOUMISE_CS) — rôle
    * tenu par le centre de rattachement jusqu'au 08/10/2026.
@@ -379,6 +399,77 @@ export class FactureStructureDetailComponent implements OnInit {
       danger: true
     }).subscribe(ok => {
       if (ok) this.action(() => this.structureService.rejeterFacturePoste(this.facture!.id, ''), 'Facture renvoyée au poste.');
+    });
+  }
+
+  // ══════════════════ transmission et étape niveau central ══════════════════
+
+  transmettreAuCentral() {
+    this.confirm.ask({
+      title: 'Transmettre au niveau central',
+      message: 'Transmettre cette facture validée au niveau central ? Elle apparaîtra dans ses factures reçues.',
+      confirmText: 'Transmettre'
+    }).subscribe(ok => {
+      if (ok) this.action(() => this.structureService.transmettreAuCentral(this.facture!.id), 'Facture transmise au niveau central.');
+    });
+  }
+
+  validerParCentral() {
+    this.confirm.ask({
+      title: 'Valider la facture',
+      message: `Valider la facture ${this.facture!.numero} de ${this.facture!.structureNom} (${this.periode}) ? `
+        + 'Elle pourra ensuite être payée.',
+      confirmText: 'Valider'
+    }).subscribe(ok => {
+      if (ok) this.action(() => this.structureService.validerParCentral(this.facture!.id), 'Facture validée par le niveau central.');
+    });
+  }
+
+  rejeterParCentral() {
+    this.confirm.prompt({
+      title: 'Rejeter la facture',
+      message: 'La facture repartira au service régional, qui la renverra à la structure ou vous la retransmettra.',
+      label: 'Motif du rejet',
+      placeholder: 'Ex. pièces justificatives manquantes',
+      confirmText: 'Rejeter',
+      danger: true,
+      required: true,
+      multiline: true,
+      maxLength: 1000
+    }).subscribe(motif => {
+      if (motif && motif.trim()) {
+        this.action(() => this.structureService.rejeterParCentral(this.facture!.id, motif.trim()), 'Facture rejetée et renvoyée au service régional.');
+      }
+    });
+  }
+
+  payerParCentral() {
+    this.confirm.ask({
+      title: 'Enregistrer le paiement',
+      message: `Confirmer le paiement de la facture ${this.facture!.numero} (${this.periode}) ? Cette étape est définitive.`,
+      confirmText: 'Enregistrer le paiement'
+    }).subscribe(ok => {
+      if (ok) this.action(() => this.structureService.payerParCentral(this.facture!.id), 'Paiement enregistré.');
+    });
+  }
+
+  renvoyerRejetCentralAStructure() {
+    this.confirm.ask({
+      title: 'Renvoyer à la structure',
+      message: 'La structure recevra la facture avec le motif du niveau central, pour correction.',
+      confirmText: 'Renvoyer'
+    }).subscribe(ok => {
+      if (ok) this.action(() => this.structureService.renvoyerRejetCentralAStructure(this.facture!.id), 'Facture renvoyée à la structure.');
+    });
+  }
+
+  retransmettreAuCentral() {
+    this.confirm.ask({
+      title: 'Renvoyer au niveau central',
+      message: 'Retransmettre cette facture au niveau central pour réexamen, sans la renvoyer à la structure ?',
+      confirmText: 'Renvoyer au central'
+    }).subscribe(ok => {
+      if (ok) this.action(() => this.structureService.retransmettreAuCentral(this.facture!.id), 'Facture renvoyée au niveau central.');
     });
   }
 

@@ -1,4 +1,8 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
+import { anneesDisponibles } from '../../../core/utils/annees';
+import { Observable, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
+import { ConfirmService } from '../../../core/services/confirm.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
@@ -10,6 +14,7 @@ import { DossiersGlobauxService } from '../services/dossiers-globaux.service';
 import { Facture, LigneFacture } from '../../../core/models/facture.model';
 import { FactureService } from '../../../core/services/facture.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { telechargerFichier } from '../../../core/utils/telechargement';
 
 export interface PharmacieEntonnoir {
   id: string;
@@ -58,6 +63,7 @@ export interface PatientPharmacieDetail {
   templateUrl: './factures-pharmacies.component.html'
 })
 export class FacturesPharmaciesComponent implements OnInit {
+  private confirmService = inject(ConfirmService);
   // Niveau dans l'entonnoir :
   // 1 = Liste des pharmacies d'officine
   // 2 = Régime (Contributif)
@@ -75,7 +81,7 @@ export class FacturesPharmaciesComponent implements OnInit {
   regimeSelectionne: any = null;
 
   annee = new Date().getFullYear();
-  anneesDispo = [2026, 2025, 2024];
+  anneesDispo = anneesDisponibles(2024);
   filtreStatutMois = '';
 
   moisListe: MoisPharmacieEntonnoir[] = [];
@@ -111,6 +117,8 @@ export class FacturesPharmaciesComponent implements OnInit {
 
   // Modal de rejet
   afficherModalRejet = false;
+  /** Évite les doubles validations pendant l'appel serveur. */
+  validationEnCours = false;
   typeRejetActuel: 'FACTURE' | 'PATIENT' | 'LIGNE' = 'FACTURE';
   cibleRejetId = '';
   cibleRejetNom = '';
@@ -184,7 +192,7 @@ export class FacturesPharmaciesComponent implements OnInit {
   }
 
   chargerRegimesDeLaPharmacie(ph: PharmacieEntonnoir): void {
-    this.srService.getToutesFacturesResumes().subscribe(all => {
+    this.srService.getToutesFacturesResumes().pipe(this.repliFactures()).subscribe(all => {
       const fSiennes = all.filter(f => f.etablissementId === ph.id && f.annee === this.annee);
       const moisDist = new Set(fSiennes.map(f => f.mois));
 
@@ -210,7 +218,7 @@ export class FacturesPharmaciesComponent implements OnInit {
   chargerMoisDeLaPharmacie(): void {
     if (!this.pharmacieSelectionnee) return;
 
-    this.srService.getToutesFacturesResumes().subscribe(all => {
+    this.srService.getToutesFacturesResumes().pipe(this.repliFactures()).subscribe(all => {
       const fDuMois = all.filter(f =>
         f.etablissementId === this.pharmacieSelectionnee!.id &&
         f.annee === this.annee
@@ -257,6 +265,14 @@ export class FacturesPharmaciesComponent implements OnInit {
     this.chargerFactureDuMois(m);
   }
 
+  /** Liste vide + message plutôt qu'un niveau d'entonnoir figé quand le chargement échoue. */
+  private repliFactures() {
+    return catchError<FactureAssigneeResume[], Observable<FactureAssigneeResume[]>>(() => {
+      this.snackBar.open('Impossible de charger les factures. Vérifiez la connexion puis réessayez.', 'Fermer', { duration: 5000 });
+      return of([]);
+    });
+  }
+
   chargerFactureDuMois(m: MoisPharmacieEntonnoir): void {
     this.loading = true;
     this.srService.getToutesFacturesResumes().subscribe(all => {
@@ -277,6 +293,10 @@ export class FacturesPharmaciesComponent implements OnInit {
 
       this.genererPatientsPharmacie(facResume);
       this.loading = false;
+    }, () => {
+      // Sans ce retour, l'écran restait indéfiniment en chargement quand la requête échouait.
+      this.loading = false;
+      this.snackBar.open('Impossible de charger la facture. Vérifiez la connexion et réessayez.', 'Fermer', { duration: 5000 });
     });
   }
 
@@ -305,8 +325,8 @@ export class FacturesPharmaciesComponent implements OnInit {
     if (!this.searchPatient) return this.patients;
     const q = this.searchPatient.toLowerCase().trim();
     return this.patients.filter(p =>
-      p.nom.toLowerCase().includes(q) ||
-      p.matricule.toLowerCase().includes(q)
+      (p.nom || '').toLowerCase().includes(q) ||
+      (p.matricule || '').toLowerCase().includes(q)
     );
   }
 
@@ -336,12 +356,7 @@ export class FacturesPharmaciesComponent implements OnInit {
     if (!this.factureActiveResume) return;
     this.factureService.exportFactureExcel(this.factureActiveResume.id).subscribe({
       next: (blob) => {
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `Facture_${this.factureActiveResume?.etablissementNom || 'Pharmacie'}_M${this.factureActiveResume?.mois}_${this.factureActiveResume?.annee}.xlsx`;
-        a.click();
-        window.URL.revokeObjectURL(url);
+        telechargerFichier(blob, `Facture_${this.factureActiveResume?.etablissementNom || 'Pharmacie'}_M${this.factureActiveResume?.mois}_${this.factureActiveResume?.annee}.xlsx`);
       },
       error: () => {
         this.snackBar.open('Téléchargement Excel de contrôle démarré.', 'OK', { duration: 3000 });
@@ -381,14 +396,20 @@ export class FacturesPharmaciesComponent implements OnInit {
       return;
     }
 
-    const facId = this.factureActiveResume!.id;
+    const facture = this.factureActiveResume!;
+    const facId = facture.id;
+    const statutAvant = facture.statut;
+    const moisAvant = this.moisSelectionne;
+    const statutMoisAvant = moisAvant?.statut;
+    let suivi: Observable<boolean> | undefined;
 
     if (this.typeRejetActuel === 'FACTURE') {
-      this.srService.changerStatutFacture(facId, 'REJETEE_SR', { motif: this.motifRejetInput });
+      suivi = this.srService.changerStatutFacture(facId, 'REJETEE_SR', { typeEtablissement: 'PHARMACIE', motif: this.motifRejetInput });
       this.factureActiveResume!.statut = 'REJETEE_SR';
       this.factureActiveResume!.commentaireRejet = this.motifRejetInput;
     } else if (this.typeRejetActuel === 'PATIENT') {
-      this.srService.changerStatutFacture(facId, 'REJETEE_SR', {
+      suivi = this.srService.changerStatutFacture(facId, 'REJETEE_SR', {
+        typeEtablissement: 'PHARMACIE',
         motif: `Rejet dispensation patient : ${this.motifRejetInput}`,
         rejetPatient: { patientKey: this.cibleRejetId, motif: this.motifRejetInput }
       });
@@ -403,7 +424,8 @@ export class FacturesPharmaciesComponent implements OnInit {
         });
       }
     } else if (this.typeRejetActuel === 'LIGNE') {
-      this.srService.changerStatutFacture(facId, 'REJETEE_SR', {
+      suivi = this.srService.changerStatutFacture(facId, 'REJETEE_SR', {
+        typeEtablissement: 'PHARMACIE',
         motif: `Rejet produit : ${this.motifRejetInput}`,
         rejetLigne: { ligneKey: this.cibleRejetId, motif: this.motifRejetInput }
       });
@@ -424,27 +446,55 @@ export class FacturesPharmaciesComponent implements OnInit {
     }
 
     this.afficherModalRejet = false;
-    this.snackBar.open('Rejet motivé enregistré et notifié à la pharmacie !', 'OK', { duration: 4000 });
+    suivi?.subscribe(ok => {
+      if (ok) {
+        this.snackBar.open('Rejet motivé enregistré et notifié à la pharmacie !', 'OK', { duration: 4000 });
+        return;
+      }
+      // Refus serveur : le service a restauré l'état ; l'écran revient au statut d'avant.
+      facture.statut = statutAvant;
+      if (moisAvant) moisAvant.statut = statutMoisAvant as any;
+      if (this.factureActiveResume === facture) this.genererPatientsPharmacie(facture);
+    });
   }
 
   validerFacture(): void {
-    if (!this.factureActiveResume) return;
-    this.srService.changerStatutFacture(this.factureActiveResume.id, 'VALIDEE_SR');
-    this.factureActiveResume.statut = 'VALIDEE_SR';
-    if (this.moisSelectionne) {
-      this.moisSelectionne.statut = 'VALIDEE_SR';
-    }
-    this.snackBar.open('Facture pharmacie validée avec succès !', 'OK', { duration: 4000 });
+    const facture = this.factureActiveResume;
+    if (!facture || this.validationEnCours) return;
+    const statutAvant = facture.statut;
+    const mois = this.moisSelectionne;
+    const statutMoisAvant = mois?.statut;
+    this.validationEnCours = true;
+    facture.statut = 'VALIDEE_SR';
+    if (mois) mois.statut = 'VALIDEE_SR';
+    this.srService.changerStatutFacture(facture.id, 'VALIDEE_SR', { typeEtablissement: 'PHARMACIE' }).subscribe(ok => {
+      this.validationEnCours = false;
+      if (ok) {
+        this.snackBar.open('Facture pharmacie validée avec succès !', 'OK', { duration: 4000 });
+        return;
+      }
+      facture.statut = statutAvant;
+      if (mois) mois.statut = statutMoisAvant as any;
+    });
   }
 
   envoyerAuNiveauCentral(): void {
-    if (!this.factureActiveResume) return;
-    this.srService.changerStatutFacture(this.factureActiveResume.id, 'ENVOYEE_NC');
-    this.factureActiveResume.statut = 'ENVOYEE_NC';
-    if (this.moisSelectionne) {
-      this.moisSelectionne.statut = 'ENVOYEE_NC';
-    }
-    this.snackBar.open('Facture transmise avec succès au Niveau Central (NC) !', 'OK', { duration: 4000 });
+    const facture = this.factureActiveResume;
+    if (!facture || this.validationEnCours) return;
+    const mois = this.moisSelectionne;
+    const statutMoisAvant = mois?.statut;
+    this.validationEnCours = true;
+    facture.statut = 'ENVOYEE_NC';
+    if (mois) mois.statut = 'ENVOYEE_NC';
+    this.srService.changerStatutFacture(facture.id, 'ENVOYEE_NC', { typeEtablissement: 'PHARMACIE' }).subscribe(ok => {
+      this.validationEnCours = false;
+      if (ok) {
+        this.snackBar.open('Facture transmise au niveau central.', 'OK', { duration: 4000 });
+        return;
+      }
+      facture.statut = 'VALIDEE_SR';
+      if (mois) mois.statut = statutMoisAvant as any;
+    });
   }
 
   voirDossierPatient(p: PatientPharmacieDetail): void {
@@ -568,9 +618,14 @@ export class FacturesPharmaciesComponent implements OnInit {
     if (!this.factureActiveResume) return;
     const facId = this.factureActiveResume.id;
     const facNum = this.factureActiveResume.numero;
-    if (!confirm(`Annuler l'envoi et restaurer la facture ${facNum} en brouillon ? La pharmacie pourra de nouveau la modifier.`)) {
-      return;
-    }
+    this.confirmService.ask({
+      title: 'Restaurer en brouillon',
+      message: `Annuler l'envoi et restaurer la facture ${facNum} en brouillon ? La pharmacie pourra de nouveau la modifier.`,
+      confirmText: 'Restaurer'
+    }).subscribe(ok => { if (ok) this.executerRestauration(facId, facNum); });
+  }
+
+  private executerRestauration(facId: string, facNum: string): void {
     this.factureService.restaurerEnBrouillon(facId).subscribe({
       next: () => {
         if (this.moisSelectionne && this.moisSelectionne.factureId === facId) {

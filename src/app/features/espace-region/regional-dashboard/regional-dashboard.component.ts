@@ -1,7 +1,8 @@
-import { Component, OnInit, DestroyRef, inject } from '@angular/core';
+import { Component, OnInit, DestroyRef, HostListener, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { REGIME_LABELS } from '../../../core/models/bcsu.model';
 import { Router, RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -10,7 +11,7 @@ import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { ChartConfiguration } from 'chart.js';
 import { BaseChartDirective } from 'ng2-charts';
 import { CHARTS_PROVIDER } from '../../../core/chart/chart.providers';
-import { forkJoin, of } from 'rxjs';
+import { forkJoin, of, MonoTypeOperatorFunction, Observable } from 'rxjs';
 import { catchError, map, shareReplay } from 'rxjs/operators';
 import {
   ControleurSR,
@@ -27,6 +28,8 @@ import { FactureEventsService } from '../../../core/services/facture-events.serv
 import { FactureCountService } from '../../../core/services/facture-count.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { RegionService } from '../../../core/services/region.service';
+import { anneesDisponibles } from '../../../core/utils/annees';
+import { TEINTES, Teinte } from '../../../shared/teintes';
 
 interface SaisieStructureTypeStats {
   type: 'PS' | 'CS' | 'EPS' | 'PHARMACIE';
@@ -49,6 +52,51 @@ export interface SparklinePoint {
   x: number;
   y: number;
 }
+
+interface GroupeFacturesPosteNonEnvoyees {
+  id: string;
+  nom: string;
+  factures: FactureAssigneeResume[];
+}
+
+/** Statuts regroupés pour le tableau de bord (une facture appartient à un seul groupe). */
+const STATUTS_VALIDES = new Set<string>(['VALIDEE_SR', 'ENVOYEE_NC', 'VALIDEE_NC', 'PAYEE']);
+const STATUTS_EN_COURS = new Set<string>(['EN_COURS_SR', 'EN_COURS']);
+const STATUTS_REJETES = new Set<string>(['REJETEE_SR', 'REJETEE_NC', 'REJETEE_CS']);
+/** Arrivées chez le SR et pas encore prises en main. */
+const STATUTS_A_TRAITER = new Set<string>(['A_TRAITER', 'ENVOYEE']);
+
+/** Une carte de la file de travail : ce qui attend une action du service régional. */
+interface TacheSR {
+  cle: string;
+  libelle: string;
+  aide: string;
+  icone: string;
+  nombre: number;
+  /** Classes de la pastille d'icône (voir TEINTES). */
+  pastille: string;
+  /** Anneau affiché quand il reste du travail. */
+  anneau: string;
+  /** Mention courte en haut à droite (ex. « 3 nouvelles »). */
+  badge?: string;
+  action: () => void;
+}
+
+/** Libellé et couleur du suivi de saisie d'une structure sur la période. */
+const SUIVI_PERIODE: Record<string, { libelle: string; classe: string }> = {
+  ENVOYEE: { libelle: 'Envoyée', classe: 'bg-emerald-50 text-emerald-700' },
+  EN_COURS: { libelle: 'En cours', classe: 'bg-blue-50 text-blue-700' },
+  A_CORRIGER: { libelle: 'À corriger', classe: 'bg-amber-50 text-amber-800' },
+  A_SAISIR: { libelle: 'À saisir', classe: 'bg-field text-text-secondary' }
+};
+
+/** Graphiques : animation courte, coupée pour qui a demandé à réduire les animations. */
+const ANIMATION_GRAPHIQUE = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+  ? false as const
+  : { duration: 420, easing: 'easeOutQuart' as const };
+
+const normaliser = (s: string | null | undefined) =>
+  (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 @Component({
   selector: 'app-regional-dashboard',
@@ -82,7 +130,7 @@ export class RegionalDashboardComponent implements OnInit {
   trimestre: number | null = null;
   mois: number | null = null;
 
-  anneesDispo: number[] = Array.from({ length: 5 }, (_, index) => new Date().getFullYear() - index);
+  anneesDispo = anneesDisponibles(2024);
   trimestres = [
     { valeur: null, label: 'Toute l’année' },
     { valeur: 1, label: 'Trimestre 1 (Jan - Mar)' },
@@ -122,12 +170,24 @@ export class RegionalDashboardComponent implements OnInit {
   toutesFactures: FactureAssigneeResume[] = [];
   facturesFiltrees: FactureAssigneeResume[] = [];
   selectedFacture: FactureAssigneeResume | null = null;
-  regionNom = 'Région Médicale de Thiès';
+  afficherModalFacturesPosteNonEnvoyees = false;
+  chargementFacturesPosteNonEnvoyees = false;
+  erreurFacturesPosteNonEnvoyees = '';
+  nombreFacturesPosteNonEnvoyees = 0;
+  facturesPosteNonEnvoyeesParDistrict: GroupeFacturesPosteNonEnvoyees[] = [];
+  /** Nom de la région du compte ; vide tant qu'il n'est pas chargé (plus de « Thiès » par défaut). */
+  regionNom = '';
 
   // États de chargement
   loading = false;
   loadingStructures = false;
   messageErreur = '';
+  /** Sources qui n'ont pas répondu au dernier chargement : les chiffres affichés sont partiels. */
+  sourcesEnErreur: string[] = [];
+  /** Numéro du dernier chargement : une réponse plus ancienne (filtre changé entre-temps) est ignorée. */
+  private requeteCourante = 0;
+  /** Factures réellement à traiter par le SR (hors brouillons, que la structure n'a pas envoyés). */
+  nbFacturesATraiter = 0;
 
   // Totaux globaux & indicateurs complémentaires
   totalFacture = 0;
@@ -205,6 +265,7 @@ export class RegionalDashboardComponent implements OnInit {
   readonly controleursChartOptions: ChartConfiguration<'bar'>['options'] = {
     responsive: true,
     maintainAspectRatio: false,
+    animation: ANIMATION_GRAPHIQUE,
     indexAxis: 'y',
     plugins: {
       legend: {
@@ -254,6 +315,7 @@ export class RegionalDashboardComponent implements OnInit {
   readonly statutsFacturesChartOptions: ChartConfiguration<'doughnut'>['options'] = {
     responsive: true,
     maintainAspectRatio: false,
+    animation: ANIMATION_GRAPHIQUE,
     cutout: '72%',
     plugins: {
       legend: { display: false },
@@ -271,6 +333,7 @@ export class RegionalDashboardComponent implements OnInit {
   readonly montantMensuelChartOptions: ChartConfiguration<'line'>['options'] = {
     responsive: true,
     maintainAspectRatio: false,
+    animation: ANIMATION_GRAPHIQUE,
     interaction: { intersect: false, mode: 'index' },
     plugins: {
       legend: { display: false },
@@ -339,6 +402,98 @@ export class RegionalDashboardComponent implements OnInit {
       y: { border: { display: false }, grid: { display: false }, ticks: { color: '#334155', font: { size: 12 } } }
     }
   };
+
+  /** File de travail du SR, dans l'ordre du circuit. Chaque carte mène à l'écran où agir. */
+  get taches(): TacheSR[] {
+    const tache = (t: Omit<TacheSR, 'pastille' | 'anneau'>, teinte: Teinte, anneau: string): TacheSR =>
+      ({ ...t, pastille: TEINTES[teinte].pastille, anneau });
+    const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`;
+    return [
+      tache({
+        cle: 'a-traiter', libelle: 'À traiter', aide: 'Reçues, pas encore prises en main', icone: 'pending_actions',
+        nombre: this.nbFacturesATraiter,
+        badge: this.nbNouvellesFactures > 0 ? pluriel(this.nbNouvellesFactures, 'nouvelle') : undefined,
+        action: () => this.naviguerVersStatut('A_TRAITER')
+      }, 'amber', 'ring-amber-200'),
+      tache({
+        cle: 'non-assignees', libelle: 'Sans contrôleur', aide: 'À répartir entre les contrôleurs', icone: 'assignment_ind',
+        nombre: this.nbFacturesNonAssignees, action: () => this.naviguerVersControle()
+      }, 'blue', 'ring-blue-200'),
+      tache({
+        cle: 'prets-nc', libelle: 'À transmettre au NC', aide: 'Validées par le service régional', icone: 'send',
+        nombre: this.nbFacturesPretsNC, action: () => this.naviguerVersStatut('VALIDEE_SR')
+      }, 'emerald', 'ring-emerald-200'),
+      tache({
+        cle: 'rejetees', libelle: 'Rejetées', aide: 'À reprendre ou à relayer', icone: 'error_outline',
+        nombre: this.nbFacturesRejetees, action: () => this.naviguerVersStatut('REJETEE')
+      }, 'rose', 'ring-rose-200'),
+      tache({
+        cle: 'postes', libelle: 'Postes non envoyées', aide: 'Brouillons des postes, par district', icone: 'location_city',
+        nombre: this.nombreFacturesPosteNonEnvoyees, action: () => this.ouvrirModalFacturesPosteNonEnvoyees()
+      }, 'indigo', 'ring-indigo-200')
+    ];
+  }
+
+  /** Période affichée sous le titre (« Toute l'année 2026 », « Trimestre 2 (Avr - Juin) 2026 »). */
+  get libellePeriode(): string {
+    const t = this.trimestres.find(x => x.valeur === this.trimestre);
+    return `${t?.label || 'Toute l’année'} ${this.annee}`;
+  }
+
+  /** Répartition des factures par état : mêmes couleurs que l'anneau, chaque ligne ouvre la liste. */
+  get lignesStatut(): { cle: string; libelle: string; couleur: string; nombre: number; pct: number; montant: number }[] {
+    return [
+      { cle: 'VALIDEE', libelle: 'Payées et validées', couleur: '#047857', nombre: this.nbFacturesPayees, pct: this.pctFacturesPayees, montant: this.montantFacturesPayees },
+      { cle: 'EN_COURS', libelle: 'En cours de contrôle', couleur: '#3b82f6', nombre: this.nbFacturesEnCours, pct: this.pctFacturesEnCours, montant: this.montantFacturesEnCours },
+      { cle: 'A_TRAITER', libelle: 'En attente (à traiter)', couleur: '#f59e0b', nombre: this.nbFacturesEnAttente, pct: this.pctFacturesEnAttente, montant: this.montantFacturesEnAttente },
+      { cle: 'REJETEE', libelle: 'Rejetées', couleur: '#ef4444', nombre: this.nbFacturesRejetees, pct: this.pctFacturesRejetees, montant: this.montantFacturesRejetees }
+    ];
+  }
+
+  /** Part SEN-CSU encore à valider, par niveau de la pyramide sanitaire. */
+  get niveauxAttente(): { type: string; libelle: string; aide: string; icone: string; pastille: string; montant: number }[] {
+    return [
+      { type: 'EPS', libelle: 'Hôpitaux (EPS)', aide: 'Niveau régional et référence', icone: 'domain', pastille: TEINTES.purple.pastille, montant: this.attenteEps },
+      { type: 'CS', libelle: 'Centres de santé (CS)', aide: 'Niveau district', icone: 'local_hospital', pastille: TEINTES.blue.pastille, montant: this.attenteCs },
+      { type: 'PS', libelle: 'Postes de santé (PS)', aide: 'Niveau poste', icone: 'healing', pastille: TEINTES.teal.pastille, montant: this.attentePs }
+    ];
+  }
+
+  get totalAttenteNiveaux(): number {
+    return (this.attenteEps || 0) + (this.attenteCs || 0) + (this.attentePs || 0);
+  }
+
+  trackByCle(_index: number, item: { cle?: string; type?: string }): string {
+    return item.cle || item.type || '';
+  }
+
+  /** Plus rien n'attend le service régional. */
+  get toutAJour(): boolean {
+    return this.taches.every(t => t.nombre === 0);
+  }
+
+  trackByTache(_index: number, t: TacheSR): string {
+    return t.cle;
+  }
+
+  suiviPeriode(statut: string | null | undefined): { libelle: string; classe: string } {
+    return SUIVI_PERIODE[statut || ''] || SUIVI_PERIODE['A_SAISIR'];
+  }
+
+  /** Part d'un régime dans le montant total facturé (0 à 100). */
+  partRegime(montant: number): number {
+    return this.calculerPourcentage(montant, this.totalFacture);
+  }
+
+  tauxDistrict(d: DistrictEnregistrementRow): number {
+    return this.calculerPourcentage(d.nombrePostesAvecSaisie, d.nombrePostes);
+  }
+
+  /** Échap ferme la modale des factures de postes. */
+  @HostListener('document:keydown.escape')
+  fermerSurEchap(): void {
+    if (this.afficherModalFacturesPosteNonEnvoyees) this.fermerModalFacturesPosteNonEnvoyees();
+  }
 
   get saisiesParTypeStructure(): SaisieStructureTypeStats[] {
     return this.saisiesParTypeStructureCache;
@@ -425,9 +580,13 @@ export class RegionalDashboardComponent implements OnInit {
       this.loadingStructures = true;
     }
     this.messageErreur = '';
+    const requete = ++this.requeteCourante;
+    const erreurs: string[] = [];
+    const repli = <T>(libelle: string, valeur: T): MonoTypeOperatorFunction<T> =>
+      catchError<T, Observable<T>>(() => { erreurs.push(libelle); return of(valeur); });
 
     const factures$ = this.srService.getToutesFacturesResumes(true, false).pipe(
-      catchError(() => of([] as FactureAssigneeResume[])),
+      repli('factures', [] as FactureAssigneeResume[]),
       shareReplay(1)
     );
 
@@ -438,14 +597,18 @@ export class RegionalDashboardComponent implements OnInit {
         this.mois ?? undefined,
         this.trimestre ?? undefined,
         factures$
-      ).pipe(catchError(() => of({ districts: [], structures: [], pharmacies: [] }))),
+      ).pipe(repli('suivi des prestataires', { districts: [], structures: [], pharmacies: [] } as any)),
       bcsu: this.srService.getSuiviBcsu({
         annee: this.annee,
         trimestre: this.trimestre ?? undefined,
         mois: this.mois ?? undefined
-      }).pipe(catchError(() => of([] as SuiviBcsuRow[])))
+      }).pipe(repli('suivi BCSU', [] as SuiviBcsuRow[])),
+      facturesPostesNonEnvoyees: this.srService.getFacturesPostesNonEnvoyees(this.annee)
+        .pipe(repli('factures non envoyées des postes', [] as FactureAssigneeResume[]))
     }).subscribe({
-      next: ({ factures, suivi, bcsu }) => {
+      next: ({ factures, suivi, bcsu, facturesPostesNonEnvoyees }) => {
+        if (requete !== this.requeteCourante) return;
+        this.sourcesEnErreur = [...new Set(erreurs)];
         // ── 1. Calculer le tableau de bord à partir des factures déjà chargées ──
         const dashboard = this.calculerTableauDeBordLocal(factures);
 
@@ -497,6 +660,7 @@ export class RegionalDashboardComponent implements OnInit {
 
         // ── 4. Factures, statuts, alertes et graphique contrôleurs ──
         this.toutesFactures = factures;
+        this.nombreFacturesPosteNonEnvoyees = facturesPostesNonEnvoyees.length;
         const facturesPeriode = this.filtrerFacturesPeriode(factures, this.annee, this.trimestre ?? undefined, this.mois ?? undefined);
         this.nbNouvellesFactures = facturesPeriode.filter(f => this.factureCount.isNewStructureInvoice(f.id)).length;
         this.nbFacturesPretsNC = facturesPeriode.filter(f => f.statut === 'VALIDEE_SR').length;
@@ -511,6 +675,7 @@ export class RegionalDashboardComponent implements OnInit {
         this.loadingStructures = false;
       },
       error: (err) => {
+        if (requete !== this.requeteCourante) return;
         this.messageErreur = err?.error?.message || 'Les données du tableau de bord sont indisponibles.';
         this.loading = false;
         this.loadingStructures = false;
@@ -590,12 +755,12 @@ export class RegionalDashboardComponent implements OnInit {
 
     const statsRegimes = REGIMES_LIST.map(r => {
       const fDuRegime = filtrees.filter(f => this.normaliserCodeRegimeDashboard(f.regime) === r.code);
-      const montantFacture = fDuRegime.reduce((s, f) => s + f.montantTotal, 0);
-      const montantSencsuTotal = fDuRegime.reduce((s, f) => s + f.montantSencsu, 0);
+      const montantFacture = fDuRegime.reduce((s, f) => s + (f.montantTotal || 0), 0);
+      const montantSencsuTotal = fDuRegime.reduce((s, f) => s + (f.montantSencsu || 0), 0);
       const montantSencsuTraite = fDuRegime
-        .filter(f => f.statut === 'VALIDEE_SR' || f.statut === 'VALIDEE_NC' || f.statut === 'ENVOYEE_NC' || f.statut === 'PAYEE')
-        .reduce((s, f) => s + f.montantSencsu, 0);
-      const nombreBeneficiaires = fDuRegime.reduce((s, f) => s + f.nombreBeneficiaires, 0);
+        .filter(f => STATUTS_VALIDES.has(f.statut))
+        .reduce((s, f) => s + (f.montantSencsu || 0), 0);
+      const nombreBeneficiaires = fDuRegime.reduce((s, f) => s + (f.nombreBeneficiaires || 0), 0);
 
       return {
         regime: r.code,
@@ -620,7 +785,7 @@ export class RegionalDashboardComponent implements OnInit {
       const facturesDuMois = filtrees.filter(f => f.mois === mois);
       return {
         mois,
-        montantFacture: facturesDuMois.reduce((total, facture) => total + facture.montantTotal, 0),
+        montantFacture: facturesDuMois.reduce((total, facture) => total + (facture.montantTotal || 0), 0),
         nombreFactures: facturesDuMois.length
       };
     });
@@ -629,10 +794,11 @@ export class RegionalDashboardComponent implements OnInit {
   }
 
   private calculerAttenteParNiveau(factures: FactureAssigneeResume[]): void {
-    const enAttente = factures.filter(f => f.statut === 'A_TRAITER' || f.statut === 'ENVOYEE');
-    this.attenteEps = enAttente.filter(f => f.typeStructure === 'EPS').reduce((s, f) => s + f.montantSencsu, 0);
-    this.attenteCs = enAttente.filter(f => f.typeStructure === 'CS').reduce((s, f) => s + f.montantSencsu, 0);
-    this.attentePs = enAttente.filter(f => f.typeStructure === 'PS' || f.typeEtablissement === 'PHARMACIE').reduce((s, f) => s + f.montantSencsu, 0);
+    const enAttente = factures.filter(f => STATUTS_A_TRAITER.has(f.statut));
+    const somme = (liste: FactureAssigneeResume[]) => liste.reduce((s, f) => s + (f.montantSencsu || 0), 0);
+    this.attenteEps = somme(enAttente.filter(f => f.typeStructure === 'EPS'));
+    this.attenteCs = somme(enAttente.filter(f => f.typeStructure === 'CS'));
+    this.attentePs = somme(enAttente.filter(f => f.typeStructure === 'PS' || f.typeEtablissement === 'PHARMACIE'));
   }
 
   private calculerStatutsFactures(factures: FactureAssigneeResume[]): void {
@@ -650,10 +816,13 @@ export class RegionalDashboardComponent implements OnInit {
       return true;
     });
 
-    const payees = filtrees.filter(f => f.statut === 'VALIDEE_SR' || f.statut === 'VALIDEE_NC' || f.statut === 'PAYEE');
-    const enCours = filtrees.filter(f => f.statut === 'EN_COURS_SR' || f.statut === 'EN_COURS');
-    const enAttente = filtrees.filter(f => f.statut === 'A_TRAITER' || f.statut === 'ENVOYEE' || f.statut === 'BROUILLON');
-    const rejetees = filtrees.filter(f => f.statut === 'REJETEE_SR' || f.statut === 'REJETEE_NC');
+    // Chaque facture tombe dans exactement une catégorie : les parts du diagramme font 100 %.
+    // (ENVOYEE_NC, SOUMISE_CS et REJETEE_CS n'étaient comptées nulle part.)
+    const payees = filtrees.filter(f => STATUTS_VALIDES.has(f.statut));
+    const enCours = filtrees.filter(f => STATUTS_EN_COURS.has(f.statut));
+    const rejetees = filtrees.filter(f => STATUTS_REJETES.has(f.statut));
+    const enAttente = filtrees.filter(f => !STATUTS_VALIDES.has(f.statut) && !STATUTS_EN_COURS.has(f.statut) && !STATUTS_REJETES.has(f.statut));
+    this.nbFacturesATraiter = filtrees.filter(f => STATUTS_A_TRAITER.has(f.statut)).length;
 
     this.nbFacturesPayees = payees.length;
     this.montantFacturesPayees = payees.reduce((s, f) => s + (f.montantTotal || 0), 0);
@@ -858,28 +1027,14 @@ export class RegionalDashboardComponent implements OnInit {
 
     // Statut onglet du Work Center
     if (this.selectedStatutOnglet !== 'TOUS') {
-      switch (this.selectedStatutOnglet) {
-        case 'A_TRAITER':
-          result = result.filter(f => f.statut === 'A_TRAITER' || f.statut === 'ENVOYEE');
-          break;
-        case 'EN_COURS':
-          result = result.filter(f => f.statut === 'EN_COURS_SR' || f.statut === 'EN_COURS');
-          break;
-        case 'VALIDEE':
-          result = result.filter(f => f.statut === 'VALIDEE_SR' || f.statut === 'VALIDEE_NC' || f.statut === 'PAYEE');
-          break;
-      }
+      result = result.filter(f => this.dansOnglet(f, this.selectedStatutOnglet));
     }
 
-    // Recherche textuelle
-    if (this.searchQuery && this.searchQuery.trim().length > 0) {
-      const q = this.searchQuery.toLowerCase().trim();
+    // Recherche textuelle (sans accents ni casse)
+    const q = normaliser(this.searchQuery?.trim());
+    if (q) {
       result = result.filter(f =>
-        (f.numero && f.numero.toLowerCase().includes(q)) ||
-        (f.etablissementNom && f.etablissementNom.toLowerCase().includes(q)) ||
-        (f.etablissementCode && f.etablissementCode.toLowerCase().includes(q)) ||
-        (f.districtNom && f.districtNom.toLowerCase().includes(q))
-      );
+        [f.numero, f.etablissementNom, f.etablissementCode, f.districtNom].some(v => normaliser(v).includes(q)));
     }
 
     this.facturesFiltrees = result;
@@ -913,20 +1068,71 @@ export class RegionalDashboardComponent implements OnInit {
     this.onFiltreChange();
   }
 
+  /** Compteur d'un onglet, sur la même période que la liste (il ignorait trimestre et mois). */
   countParStatut(statut: string): number {
-    const base = this.toutesFactures.filter(f => f.annee === this.annee);
-    switch (statut) {
-      case 'TOUS':
-        return base.length;
-      case 'A_TRAITER':
-        return base.filter(f => f.statut === 'A_TRAITER' || f.statut === 'ENVOYEE').length;
-      case 'EN_COURS':
-        return base.filter(f => f.statut === 'EN_COURS_SR' || f.statut === 'EN_COURS').length;
-      case 'VALIDEE':
-        return base.filter(f => f.statut === 'VALIDEE_SR' || f.statut === 'VALIDEE_NC' || f.statut === 'PAYEE').length;
-      default:
-        return 0;
+    const base = this.filtrerFacturesPeriode(this.toutesFactures, this.annee, this.trimestre ?? undefined, this.mois ?? undefined);
+    return statut === 'TOUS' ? base.length : base.filter(f => this.dansOnglet(f, statut)).length;
+  }
+
+  private dansOnglet(f: FactureAssigneeResume, onglet: string): boolean {
+    switch (onglet) {
+      case 'A_TRAITER': return STATUTS_A_TRAITER.has(f.statut);
+      case 'EN_COURS': return STATUTS_EN_COURS.has(f.statut);
+      case 'VALIDEE': return STATUTS_VALIDES.has(f.statut);
+      default: return true;
     }
+  }
+
+  get totalFacturesPosteNonEnvoyeesModal(): number {
+    return this.facturesPosteNonEnvoyeesParDistrict.reduce((total, groupe) => total + groupe.factures.length, 0);
+  }
+
+  ouvrirModalFacturesPosteNonEnvoyees(): void {
+    this.afficherModalFacturesPosteNonEnvoyees = true;
+    this.chargerFacturesPosteNonEnvoyeesParDistrict();
+  }
+
+  fermerModalFacturesPosteNonEnvoyees(): void {
+    this.afficherModalFacturesPosteNonEnvoyees = false;
+  }
+
+  chargerFacturesPosteNonEnvoyeesParDistrict(): void {
+    this.chargementFacturesPosteNonEnvoyees = true;
+    this.erreurFacturesPosteNonEnvoyees = '';
+    this.srService.getFacturesPostesNonEnvoyees(this.annee).subscribe({
+      next: factures => {
+        this.nombreFacturesPosteNonEnvoyees = factures.length;
+        const groupes = new Map<string, GroupeFacturesPosteNonEnvoyees>();
+        for (const facture of factures) {
+          const districtNom = facture.districtNom?.trim() || 'District non renseigné';
+          const districtId = facture.districtId || districtNom.toLocaleLowerCase('fr');
+          const groupe = groupes.get(districtId) || { id: districtId, nom: districtNom, factures: [] };
+          groupe.factures.push(facture);
+          groupes.set(districtId, groupe);
+        }
+
+        this.facturesPosteNonEnvoyeesParDistrict = [...groupes.values()]
+          .map(groupe => ({
+            ...groupe,
+            factures: groupe.factures.sort((a, b) =>
+              b.annee - a.annee || b.mois - a.mois || a.etablissementNom.localeCompare(b.etablissementNom, 'fr'))
+          }))
+          .sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+        this.chargementFacturesPosteNonEnvoyees = false;
+      },
+      error: () => {
+        this.erreurFacturesPosteNonEnvoyees = 'Impossible de charger les factures non envoyées.';
+        this.chargementFacturesPosteNonEnvoyees = false;
+      }
+    });
+  }
+
+  ouvrirFacturePosteNonEnvoyee(facture: FactureAssigneeResume): void {
+    this.fermerModalFacturesPosteNonEnvoyees();
+    void this.router.navigate(
+      ['/dashboard/espace-region/enregistrement-prestataires/facture', facture.id],
+      { queryParams: { districtId: facture.districtId, posteId: facture.etablissementId, annee: facture.annee, mois: facture.mois } }
+    );
   }
 
   onFiltreChange(): void {
@@ -941,8 +1147,9 @@ export class RegionalDashboardComponent implements OnInit {
     this.router.navigate(['/dashboard/espace-region/factures-structures']);
   }
 
-  naviguerVersStatut(_statut: string): void {
-    this.router.navigate(['/dashboard/espace-region/factures-structures']);
+  /** Ouvre les factures structures déjà filtrées sur ce statut (`?statut=`, lu par l'écran). */
+  naviguerVersStatut(statut: string): void {
+    this.router.navigate(['/dashboard/espace-region/factures-structures'], { queryParams: { statut } });
   }
 
   naviguerVersPrestataires(type?: string): void {
@@ -976,6 +1183,14 @@ export class RegionalDashboardComponent implements OnInit {
   }
 
   trackByDistrict(_index: number, item: DistrictEnregistrementRow): string {
+    return item.id;
+  }
+
+  trackByGroupeFacturesNonEnvoyees(_index: number, item: GroupeFacturesPosteNonEnvoyees): string {
+    return item.id;
+  }
+
+  trackByFactureNonEnvoyee(_index: number, item: FactureAssigneeResume): string {
     return item.id;
   }
 
@@ -1024,6 +1239,10 @@ export class RegionalDashboardComponent implements OnInit {
 
   libelleRegime(code?: string): string {
     if (!code) return 'Tous régimes';
+    // Libellés officiels des régimes d'abord : les anciennes clés ci-dessous (ENFANTS_MOINS_5_ANS,
+    // PLAN_SESAME) ne correspondent à aucune valeur de l'enum et laissaient le code brut affiché.
+    const officiel = (REGIME_LABELS as Record<string, string>)[code];
+    if (officiel) return officiel;
     const r: Record<string, string> = {
       CONTRIBUTIF: 'Contributif (Mutuelles)',
       ENFANTS_MOINS_5_ANS: 'Gratuité Enfants < 5 ans',
@@ -1044,43 +1263,6 @@ export class RegionalDashboardComponent implements OnInit {
       STRUCTURE: 'Structure sanitaire'
     };
     return t[type] || type;
-  }
-
-  libelleStatutBadge(statut?: string): string {
-    if (!statut) return 'En cours';
-    const s: Record<string, string> = {
-      A_TRAITER: 'À traiter',
-      ENVOYEE: 'À traiter',
-      EN_COURS_SR: 'En contrôle',
-      EN_COURS: 'En cours',
-      VALIDEE_SR: 'Validée SR',
-      VALIDEE_NC: 'Approuvée',
-      REJETEE_SR: 'Rejetée',
-      REJETEE_NC: 'Rejetée',
-      PAYEE: 'Payée'
-    };
-    return s[statut] || statut;
-  }
-
-  classeBadgeStatut(statut?: string): string {
-    if (!statut) return 'bg-slate-700 text-slate-200 border-slate-600';
-    switch (statut) {
-      case 'A_TRAITER':
-      case 'ENVOYEE':
-        return 'bg-amber-500/20 text-amber-300 border-amber-500/30';
-      case 'EN_COURS_SR':
-      case 'EN_COURS':
-        return 'bg-blue-500/20 text-blue-300 border-blue-500/30';
-      case 'VALIDEE_SR':
-      case 'VALIDEE_NC':
-      case 'PAYEE':
-        return 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30';
-      case 'REJETEE_SR':
-      case 'REJETEE_NC':
-        return 'bg-rose-500/20 text-rose-300 border-rose-500/30';
-      default:
-        return 'bg-slate-700 text-slate-200 border-slate-600';
-    }
   }
 
   private mettreAJourGraphiqueMensuel(montants: MontantMensuelSR[]): void {

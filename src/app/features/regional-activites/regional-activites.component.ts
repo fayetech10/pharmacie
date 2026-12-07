@@ -41,7 +41,7 @@ export type Tri = 'NOM' | 'MONTANT' | 'PATIENTS';
 
 /** Ordre de lecture des statuts : celui du circuit d'une facture. */
 const ORDRE_STATUTS = ['BROUILLON', 'SOUMISE_CS', 'REJETEE_CS', 'ENVOYEE', 'VALIDEE_SR', 'REJETEE_SR',
-  'VALIDEE_NC', 'REJETEE_NC', 'PAYEE'];
+  'ENVOYEE_NC', 'VALIDEE_NC', 'REJETEE_NC', 'PAYEE'];
 const REJETS = ['REJETEE_CS', 'REJETEE_SR', 'REJETEE_NC'];
 
 @Component({

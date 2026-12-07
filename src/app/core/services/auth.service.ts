@@ -44,6 +44,8 @@ export class AuthService {
   private readonly ACTIVITY_KEY = 'csu_derniere_activite';
   /** Rappel de téléchargement des factures : une fois par connexion, pour les postes. */
   private readonly RAPPEL_FACTURE_POSTE_KEY = 'csu_rappel_facture_poste_affiche';
+  /** Rappel d'envoi : réinitialisé à chaque nouvelle connexion d'un poste. */
+  private readonly RAPPEL_ENVOI_FACTURE_POSTE_KEY = 'csu_rappel_envoi_facture_poste_affiche';
   /** Durée maximale d'inactivité (30 min) avant purge du cache et redirection vers la connexion. */
   private readonly DUREE_INACTIVITE_MS = 30 * 60 * 1000;
   private readonly INTERVALLE_ECRITURE_ACTIVITE_MS = 30_000;
@@ -83,6 +85,7 @@ export class AuthService {
       tap(res => {
         this.store.setItem(this.USER_KEY, JSON.stringify(res));
         try { sessionStorage.removeItem(this.RAPPEL_FACTURE_POSTE_KEY); } catch { /* stockage indisponible */ }
+        try { sessionStorage.removeItem(this.RAPPEL_ENVOI_FACTURE_POSTE_KEY); } catch { /* stockage indisponible */ }
         this.store.removeItem(this.HORS_LIGNE_KEY);
         this.store.setItem(this.IDENTIFIANT_KEY, request.email || '');
         this.reconnexionRequise$.next(false);
@@ -110,6 +113,7 @@ export class AuthService {
     this.zone.run(() => {
       this.store.setItem(this.USER_KEY, JSON.stringify(session));
       try { sessionStorage.removeItem(this.RAPPEL_FACTURE_POSTE_KEY); } catch { /* stockage indisponible */ }
+      try { sessionStorage.removeItem(this.RAPPEL_ENVOI_FACTURE_POSTE_KEY); } catch { /* stockage indisponible */ }
       this.store.setItem(this.HORS_LIGNE_KEY, '1');
       this.store.setItem(this.IDENTIFIANT_KEY, identifiant);
       this.reconnexionRequise$.next(false);
@@ -347,7 +351,12 @@ export class AuthService {
       this.expirerSessionEtRediriger(raison);
       return null;
     }
-    return JSON.parse(userStr);
+    try {
+      return JSON.parse(userStr);
+    } catch {
+      this.clearSession();
+      return null;
+    }
   }
 
   isLoggedIn(): boolean {

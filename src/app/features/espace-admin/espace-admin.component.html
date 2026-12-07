@@ -1,154 +1,174 @@
-<div class="fade-in space-y-5">
+<div class="fade-in flex flex-col gap-6">
 
-  <!-- En-tête sobre et direct -->
-  <div class="flex items-center justify-between gap-4">
-    <div>
-      <h1 class="m-0 text-[18px] font-bold text-slate-900">Administration</h1>
+  <!-- ═══════════ En-tête ═══════════ -->
+  <header class="flex flex-wrap items-end justify-between gap-3">
+    <div class="min-w-0">
+      <p class="m-0 text-[13px] font-medium text-text-secondary first-letter:uppercase">
+        {{ aujourdhui | date:'EEEE d MMMM y':'':'fr' }}
+      </p>
+      <h1 class="m-0 mt-0.5 text-[22px] md:text-[26px] font-extrabold text-text-primary leading-tight">
+        {{ salutation }}{{ prenom ? ', ' + prenom : '' }}
+      </h1>
+      <p class="m-0 mt-1 text-[14px] text-text-secondary">Vue d'ensemble du réseau SEN-CSU et de son paramétrage.</p>
     </div>
-    <button type="button" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-400 transition hover:bg-slate-50 hover:text-slate-600 cursor-pointer"
-            [class.animate-spin]="chargement"
-            (click)="chargerStatistiques()"
-            title="Actualiser">
-      <mat-icon class="!text-[16px] !w-4 !h-4">refresh</mat-icon>
-    </button>
-  </div>
-
-  <!-- KPI Cards : 4 compteurs clés -->
-  <div class="grid grid-cols-2 gap-3 xl:grid-cols-4">
-
     <button type="button"
-            class="admin-kpi-card group text-left"
-            (click)="naviguerVers('/dashboard/regions')"
-            [class.opacity-60]="chargement"
-            [class.animate-pulse]="chargement">
-      <div class="admin-kpi-card__icon bg-blue-50 text-blue-600 group-hover:bg-blue-100">
-        <mat-icon class="!text-[20px] !w-5 !h-5">map</mat-icon>
-      </div>
-      <div class="admin-kpi-card__value">{{ chargement ? '—' : stats.nbRegions }}</div>
-      <div class="admin-kpi-card__label">Régions médicales</div>
-      <div class="admin-kpi-card__link">
-        Gérer <mat-icon class="!text-[12px] !w-3 !h-3">arrow_forward</mat-icon>
-      </div>
+            class="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-white px-3.5 text-[13px] font-semibold text-text-secondary
+                   cursor-pointer transition hover:bg-field hover:text-text-primary disabled:cursor-default disabled:opacity-60"
+            (click)="chargerStatistiques()" [disabled]="chargement" aria-label="Actualiser les chiffres">
+      <mat-icon class="!text-[18px] !w-[18px] !h-[18px] motion-reduce:!animate-none" [class.animate-spin]="chargement">refresh</mat-icon>
+      <span class="max-sm:hidden">{{ chargement ? 'Actualisation…' : 'Actualiser' }}</span>
     </button>
+  </header>
 
-    <button type="button"
-            class="admin-kpi-card group text-left"
-            (click)="naviguerVers('/dashboard/districts')"
-            [class.opacity-60]="chargement"
-            [class.animate-pulse]="chargement">
-      <div class="admin-kpi-card__icon bg-indigo-50 text-indigo-600 group-hover:bg-indigo-100">
-        <mat-icon class="!text-[20px] !w-5 !h-5">account_tree</mat-icon>
-      </div>
-      <div class="admin-kpi-card__value">{{ chargement ? '—' : stats.nbDistricts }}</div>
-      <div class="admin-kpi-card__label">Districts sanitaires</div>
-      <div class="admin-kpi-card__link">
-        Gérer <mat-icon class="!text-[12px] !w-3 !h-3">arrow_forward</mat-icon>
-      </div>
-    </button>
-
-    <button type="button"
-            class="admin-kpi-card group text-left"
-            (click)="naviguerVers('/dashboard/structures-sanitaires')"
-            [class.opacity-60]="chargement"
-            [class.animate-pulse]="chargement">
-      <div class="admin-kpi-card__icon bg-emerald-50 text-emerald-600 group-hover:bg-emerald-100">
-        <mat-icon class="!text-[20px] !w-5 !h-5">local_hospital</mat-icon>
-      </div>
-      <div class="admin-kpi-card__value">{{ chargement ? '—' : stats.nbStructures }}</div>
-      <div class="admin-kpi-card__label">Structures sanitaires</div>
-      <div class="admin-kpi-card__link">
-        Gérer <mat-icon class="!text-[12px] !w-3 !h-3">arrow_forward</mat-icon>
-      </div>
-    </button>
-
-    <button type="button"
-            class="admin-kpi-card group text-left"
-            (click)="naviguerVers('/dashboard/pharmacies')"
-            [class.opacity-60]="chargement"
-            [class.animate-pulse]="chargement">
-      <div class="admin-kpi-card__icon bg-purple-50 text-purple-600 group-hover:bg-purple-100">
-        <mat-icon class="!text-[20px] !w-5 !h-5">local_pharmacy</mat-icon>
-      </div>
-      <div class="admin-kpi-card__value">{{ chargement ? '—' : stats.nbPharmacies }}</div>
-      <div class="admin-kpi-card__label">Pharmacies partenaires</div>
-      <div class="admin-kpi-card__link">
-        Gérer <mat-icon class="!text-[12px] !w-3 !h-3">arrow_forward</mat-icon>
-      </div>
-    </button>
-  </div>
-
-  <!-- Accès rapides — grille d'actions -->
-  <div>
-    <h2 class="mb-3 text-[13px] font-semibold text-slate-500 uppercase tracking-wider">Actions rapides</h2>
-    <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-
-      <button type="button" class="admin-action-item group" (click)="naviguerVers('/dashboard/utilisateurs')">
-        <span class="admin-action-item__icon bg-blue-50 text-blue-600 group-hover:bg-blue-100">
-          <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">manage_accounts</mat-icon>
-        </span>
-        <div class="min-w-0 text-left">
-          <div class="admin-action-item__title">Utilisateurs</div>
-          <div class="admin-action-item__desc">Comptes, rôles et accès</div>
-        </div>
-        <mat-icon class="!text-[16px] !w-4 !h-4 text-slate-300 group-hover:text-slate-500 ml-auto flex-shrink-0 transition-colors">chevron_right</mat-icon>
-      </button>
-
-      <button type="button" class="admin-action-item group" (click)="naviguerVers('/dashboard/referentiel')">
-        <span class="admin-action-item__icon bg-emerald-50 text-emerald-600 group-hover:bg-emerald-100">
-          <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">price_change</mat-icon>
-        </span>
-        <div class="min-w-0 text-left">
-          <div class="admin-action-item__title">Référentiel des prestations</div>
-          <div class="admin-action-item__desc">Actes, tarification nationale</div>
-        </div>
-        <mat-icon class="!text-[16px] !w-4 !h-4 text-slate-300 group-hover:text-slate-500 ml-auto flex-shrink-0 transition-colors">chevron_right</mat-icon>
-      </button>
-
-      <button type="button" class="admin-action-item group" (click)="naviguerVers('/dashboard/medicaments')">
-        <span class="admin-action-item__icon bg-rose-50 text-rose-600 group-hover:bg-rose-100">
-          <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">medication</mat-icon>
-        </span>
-        <div class="min-w-0 text-left">
-          <div class="admin-action-item__title">Médicaments</div>
-          <div class="admin-action-item__desc">Liste agréée CSU</div>
-        </div>
-        <mat-icon class="!text-[16px] !w-4 !h-4 text-slate-300 group-hover:text-slate-500 ml-auto flex-shrink-0 transition-colors">chevron_right</mat-icon>
-      </button>
-
-      <button type="button" class="admin-action-item group" (click)="naviguerVers('/dashboard/regions')">
-        <span class="admin-action-item__icon bg-amber-50 text-amber-600 group-hover:bg-amber-100">
-          <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">map</mat-icon>
-        </span>
-        <div class="min-w-0 text-left">
-          <div class="admin-action-item__title">Régions médicales</div>
-          <div class="admin-action-item__desc">Services régionaux</div>
-        </div>
-        <mat-icon class="!text-[16px] !w-4 !h-4 text-slate-300 group-hover:text-slate-500 ml-auto flex-shrink-0 transition-colors">chevron_right</mat-icon>
-      </button>
-
-      <button type="button" class="admin-action-item group" (click)="naviguerVers('/dashboard/districts')">
-        <span class="admin-action-item__icon bg-indigo-50 text-indigo-600 group-hover:bg-indigo-100">
-          <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">account_tree</mat-icon>
-        </span>
-        <div class="min-w-0 text-left">
-          <div class="admin-action-item__title">Districts sanitaires</div>
-          <div class="admin-action-item__desc">Maille de consolidation</div>
-        </div>
-        <mat-icon class="!text-[16px] !w-4 !h-4 text-slate-300 group-hover:text-slate-500 ml-auto flex-shrink-0 transition-colors">chevron_right</mat-icon>
-      </button>
-
-      <button type="button" class="admin-action-item group" (click)="naviguerVers('/dashboard/structures-sanitaires')">
-        <span class="admin-action-item__icon bg-teal-50 text-teal-600 group-hover:bg-teal-100">
-          <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">local_hospital</mat-icon>
-        </span>
-        <div class="min-w-0 text-left">
-          <div class="admin-action-item__title">Structures sanitaires</div>
-          <div class="admin-action-item__desc">EPS, CS, postes de santé</div>
-        </div>
-        <mat-icon class="!text-[16px] !w-4 !h-4 text-slate-300 group-hover:text-slate-500 ml-auto flex-shrink-0 transition-colors">chevron_right</mat-icon>
-      </button>
-
+  <!-- Erreur partielle : les autres chiffres restent exploitables -->
+  <div *ngIf="!chargement && erreurPartielle" role="alert"
+       class="flex items-start gap-3 rounded-xl border border-warning-border bg-warning-light px-4 py-3 text-[13.5px] text-text-primary">
+    <mat-icon class="!text-[20px] !w-5 !h-5 shrink-0 text-warning">cloud_off</mat-icon>
+    <div class="flex-1">
+      Certaines données n'ont pas pu être chargées (indicateurs marqués « — »).
+      <button type="button" class="ml-1 border-0 bg-transparent p-0 font-semibold text-primary underline underline-offset-2 cursor-pointer"
+              (click)="chargerStatistiques()">Réessayer</button>
     </div>
   </div>
+
+  <!-- ═══════════ Indicateurs clés ═══════════ -->
+  <section aria-label="Indicateurs clés" class="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
+    <app-indicateur icone="local_hospital" teinte="teal" [cliquable]="true"
+                    [valeur]="valeur(structures)" libelle="Structures sanitaires"
+                    (click)="ouvrir('/dashboard/structures-sanitaires')"></app-indicateur>
+    <app-indicateur icone="local_pharmacy" teinte="purple" [cliquable]="true"
+                    [valeur]="valeur(pharmacies)" libelle="Pharmacies partenaires"
+                    (click)="ouvrir('/dashboard/pharmacies')"></app-indicateur>
+    <app-indicateur icone="account_tree" teinte="indigo" [cliquable]="true"
+                    [valeur]="valeur(districts)" libelle="Districts sanitaires"
+                    (click)="ouvrir('/dashboard/districts')"></app-indicateur>
+    <app-indicateur icone="manage_accounts" teinte="blue" [cliquable]="true"
+                    [valeur]="valeurUtilisateurs" libelle="Comptes actifs"
+                    (click)="ouvrir('/dashboard/utilisateurs')"></app-indicateur>
+  </section>
+
+  <!-- ═══════════ Points d'attention + Répartition ═══════════ -->
+  <div class="grid grid-cols-1 gap-4 lg:grid-cols-5">
+
+    <!-- Points d'attention -->
+    <section class="section-card !mb-0 lg:col-span-2 flex flex-col" aria-labelledby="titre-attention">
+      <div class="section-header">
+        <div class="section-title-group">
+          <mat-icon class="text-warning">notifications_active</mat-icon>
+          <h2 id="titre-attention">Points d'attention</h2>
+        </div>
+        <span *ngIf="!chargement && pointsAttention.length"
+              class="inline-flex min-w-[24px] h-6 items-center justify-center rounded-full bg-warning-light px-2 text-[12px] font-bold text-warning tabular-nums">
+          {{ pointsAttention.length }}
+        </span>
+      </div>
+
+      <!-- Chargement -->
+      <ul *ngIf="chargement" class="m-0 list-none p-2" aria-hidden="true">
+        <li *ngFor="let i of [1, 2, 3]" class="flex items-center gap-3 px-3 py-3">
+          <span class="h-9 w-9 rounded-lg bg-border-light animate-pulse"></span>
+          <span class="flex-1 space-y-2">
+            <span class="block h-3 w-2/3 rounded bg-border-light animate-pulse"></span>
+            <span class="block h-2.5 w-1/2 rounded bg-border-light animate-pulse"></span>
+          </span>
+        </li>
+      </ul>
+
+      <!-- Liste -->
+      <ul *ngIf="!chargement && pointsAttention.length" class="m-0 list-none p-2">
+        <li *ngFor="let p of pointsAttention">
+          <a [routerLink]="p.lien"
+             class="group flex items-start gap-3 rounded-lg px-3 py-3 no-underline transition-colors hover:bg-field focus-visible:bg-field">
+            <span class="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"
+                  [ngClass]="{
+                    'bg-amber-50 text-amber-700': p.teinte === 'amber',
+                    'bg-rose-50 text-rose-700': p.teinte === 'rose',
+                    'bg-slate-100 text-slate-700': p.teinte === 'slate'
+                  }">
+              <mat-icon class="!text-[20px] !w-5 !h-5">{{ p.icone }}</mat-icon>
+            </span>
+            <span class="min-w-0 flex-1">
+              <span class="block text-[14px] font-semibold text-text-primary">
+                <span class="tabular-nums">{{ p.nombre | number:'1.0-0':'fr' }}</span> {{ p.libelle }}
+              </span>
+              <span class="block text-[12.5px] text-text-secondary mt-0.5">{{ p.detail }}</span>
+            </span>
+            <mat-icon class="!text-[18px] !w-[18px] !h-[18px] mt-2 shrink-0 text-slate-300 transition-colors group-hover:text-primary">chevron_right</mat-icon>
+          </a>
+        </li>
+      </ul>
+
+      <!-- Rien à signaler -->
+      <div *ngIf="!chargement && !pointsAttention.length" class="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-10 text-center">
+        <span class="inline-flex h-12 w-12 items-center justify-center rounded-full bg-primary-light text-primary">
+          <mat-icon>task_alt</mat-icon>
+        </span>
+        <p class="m-0 text-[14px] font-semibold text-text-primary">Paramétrage cohérent</p>
+        <p class="m-0 text-[12.5px] text-text-secondary max-w-[260px]">Aucune structure orpheline ni compte désactivé à signaler.</p>
+      </div>
+    </section>
+
+    <!-- Répartition par région -->
+    <section class="section-card !mb-0 lg:col-span-3 flex flex-col" aria-labelledby="titre-repartition">
+      <div class="section-header">
+        <div class="section-title-group">
+          <mat-icon class="text-primary">public</mat-icon>
+          <h2 id="titre-repartition">Couverture par région</h2>
+        </div>
+        <span *ngIf="!chargement && ventilationStructures" class="text-[12.5px] font-medium text-text-secondary tabular-nums">
+          {{ ventilationStructures }}
+        </span>
+      </div>
+
+      <div *ngIf="chargement" class="space-y-4 p-5" aria-hidden="true">
+        <div *ngFor="let i of [1, 2, 3, 4, 5]" class="space-y-2">
+          <span class="block h-3 w-1/3 rounded bg-border-light animate-pulse"></span>
+          <span class="block h-2 w-full rounded-full bg-border-light animate-pulse"></span>
+        </div>
+      </div>
+
+      <div *ngIf="!chargement && repartition.length" class="max-h-[360px] overflow-y-auto">
+        <table class="w-full border-collapse text-[13.5px]">
+          <caption class="sr-only">Districts, structures et pharmacies par région</caption>
+          <thead class="sticky top-0 bg-white">
+            <tr class="text-left text-[11.5px] font-semibold uppercase tracking-wider text-text-muted">
+              <th scope="col" class="px-5 py-2.5 font-semibold">Région</th>
+              <th scope="col" class="px-2 py-2.5 text-right font-semibold" title="Districts sanitaires">Districts</th>
+              <th scope="col" class="px-2 py-2.5 text-right font-semibold" title="Structures sanitaires">Structures</th>
+              <th scope="col" class="px-5 py-2.5 text-right font-semibold" title="Pharmacies">Pharm.</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let l of repartition; trackBy: trackParRegion" class="border-t border-border-light">
+              <th scope="row" class="px-5 py-2.5 text-left font-normal">
+                <span class="block font-semibold text-text-primary">{{ l.region.nom }}</span>
+                <span class="mt-1.5 block h-1.5 w-full max-w-[220px] overflow-hidden rounded-full bg-border-light" aria-hidden="true">
+                  <span class="block h-full rounded-full bg-primary" [style.width.%]="l.part"></span>
+                </span>
+              </th>
+              <td class="px-2 py-2.5 text-right tabular-nums" [class.text-text-muted]="!l.districts">{{ l.districts }}</td>
+              <td class="px-2 py-2.5 text-right tabular-nums" [class.text-text-muted]="!l.structures">{{ l.structures }}</td>
+              <td class="px-5 py-2.5 text-right tabular-nums" [class.text-text-muted]="!l.pharmacies">{{ l.pharmacies }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div *ngIf="!chargement && !repartition.length" class="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-10 text-center text-text-secondary">
+        <mat-icon class="text-text-muted">public_off</mat-icon>
+        <p class="m-0 text-[13.5px]">{{ regions === null ? 'Régions indisponibles pour le moment.' : 'Aucune région enregistrée.' }}</p>
+      </div>
+    </section>
+  </div>
+
+  <!-- ═══════════ Accès aux écrans d'administration ═══════════ -->
+  <section *ngFor="let g of groupes" [attr.aria-label]="g.titre">
+    <h2 class="m-0 mb-3 text-[12.5px] font-semibold uppercase tracking-wider text-text-secondary">{{ g.titre }}</h2>
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <app-tuile-activite *ngFor="let a of g.activites; trackBy: trackParLien"
+                          [icone]="a.icone" [teinte]="a.teinte" [titre]="a.titre" [description]="a.description"
+                          (click)="ouvrir(a.lien)"></app-tuile-activite>
+    </div>
+  </section>
 
 </div>

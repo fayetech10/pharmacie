@@ -1,4 +1,6 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
+import { StatusBadgeComponent } from '../../../shared/status-badge/status-badge.component';
+import { apparenceStatut } from '../../../core/models/statuts';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
@@ -15,6 +17,7 @@ import { REGIME_LABELS, Regime } from '../../../core/models/bcsu.model';
 import { FactureStructure, TypePiece } from '../../../core/models/structure.model';
 import { from, Observable, throwError } from 'rxjs';
 import { concatMap, toArray } from 'rxjs/operators';
+import { telechargerFichier } from '../../../core/utils/telechargement';
 
 export interface PatientControleLigne {
   id: string;
@@ -51,7 +54,7 @@ export type ModeControleur = 'FACTURES' | 'CONTROLE';
 @Component({
   selector: 'app-espace-controleur',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, MatTooltipModule, MatSnackBarModule],
+  imports: [StatusBadgeComponent, CommonModule, FormsModule, MatIconModule, MatTooltipModule, MatSnackBarModule],
   templateUrl: './espace-controleur.component.html'
 })
 export class EspaceControleurComponent implements OnInit, OnDestroy {
@@ -439,9 +442,9 @@ export class EspaceControleurComponent implements OnInit, OnDestroy {
     }
     const q = this.searchPatient.toLowerCase().trim();
     this.patientsFiltresCache = list.filter(p =>
-      p.nom.toLowerCase().includes(q) ||
-      p.prenom.toLowerCase().includes(q) ||
-      p.matricule.toLowerCase().includes(q) ||
+      (p.nom || '').toLowerCase().includes(q) ||
+      (p.prenom || '').toLowerCase().includes(q) ||
+      (p.matricule || '').toLowerCase().includes(q) ||
       p.cni.toLowerCase().includes(q)
     );
   }
@@ -640,17 +643,17 @@ export class EspaceControleurComponent implements OnInit, OnDestroy {
    */
   telechargerExcel(): void {
     if (!this.factureEnControle) return;
-    this.snackBar.open('Téléchargement Excel de contrôle démarré.', 'OK', { duration: 3000 });
+    this.snackBar.open('Préparation du fichier Excel de contrôle…', undefined, { duration: 3000 });
 
     if (this.factureEnControle.typeEtablissement === 'PHARMACIE') {
       this.factureService.exportFactureExcel(this.factureEnControle.id).subscribe({
         next: (blob) => this.declencherDownload(blob, `Controle_Pharmacie_${this.factureEnControle?.numero}.xlsx`),
-        error: () => {}
+        error: (err) => this.snackBar.open('Export Excel impossible : ' + (err?.error?.message || 'erreur serveur'), 'Fermer', { duration: 5000 })
       });
     } else {
       this.structureService.exportFactureExcel(this.factureEnControle.id).subscribe({
         next: (blob) => this.declencherDownload(blob, `Controle_Structure_${this.factureEnControle?.numero}.xlsx`),
-        error: () => {}
+        error: (err) => this.snackBar.open('Export Excel impossible : ' + (err?.error?.message || 'erreur serveur'), 'Fermer', { duration: 5000 })
       });
     }
   }
@@ -680,14 +683,7 @@ export class EspaceControleurComponent implements OnInit, OnDestroy {
   }
 
   private declencherDownload(blob: Blob, nom: string): void {
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = nom;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    window.URL.revokeObjectURL(url);
+    telechargerFichier(blob, nom);
   }
 
   // ===================== REJET MULTI-NIVEAUX (1: FACTURE, 2: PATIENT, 3: PRESTATION) =====================
@@ -964,36 +960,10 @@ export class EspaceControleurComponent implements OnInit, OnDestroy {
   }
 
   getStatutLibelle(statut: string): string {
-    switch (statut) {
-      case 'A_TRAITER': return 'À traiter';
-      case 'EN_COURS_SR': return 'En cours SR';
-      case 'VALIDEE_SR': return 'Validée SR';
-      case 'REJETEE_SR': return 'Rejetée SR';
-      case 'ENVOYEE_NC': return 'Envoyée au NC';
-      case 'VALIDEE_NC': return 'Validée NC';
-      case 'PAYEE': return 'Payée';
-      default: return statut;
-    }
+    // Source unique des statuts (core/models/statuts.ts).
+    return apparenceStatut(statut).libelle;
   }
 
-  getStatutBadgeClass(statut: string): string {
-    switch (statut) {
-      case 'A_TRAITER':
-        return 'bg-blue-100 text-blue-800 border border-blue-200';
-      case 'EN_COURS_SR':
-        return 'bg-amber-100 text-amber-800 border border-amber-200';
-      case 'VALIDEE_SR':
-        return 'bg-emerald-100 text-emerald-800 border border-emerald-200';
-      case 'REJETEE_SR':
-        return 'bg-red-100 text-red-800 border border-red-200';
-      case 'ENVOYEE_NC':
-        return 'bg-blue-200 text-blue-900 border border-blue-300';
-      case 'PAYEE':
-        return 'bg-purple-100 text-purple-800 border border-purple-300';
-      default:
-        return 'bg-slate-100 text-slate-700 border border-slate-300';
-    }
-  }
 
   getInitiales(prenom?: string, nom?: string): string {
     const p = (prenom || '').trim().charAt(0).toUpperCase();

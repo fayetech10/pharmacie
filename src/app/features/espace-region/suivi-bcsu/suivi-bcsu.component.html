@@ -13,21 +13,21 @@
     <div class="flex flex-wrap items-center gap-2.5">
       <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-md px-2.5 py-1.5 text-xs">
         <span class="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Année :</span>
-        <select [(ngModel)]="annee" (change)="onFiltreChange()" class="bg-transparent font-semibold text-slate-800 border-none outline-none cursor-pointer">
-          <option *ngFor="let a of anneesDispo" [value]="a">{{ a }}</option>
+        <select [(ngModel)]="annee" (ngModelChange)="onFiltreChange()" class="bg-transparent font-semibold text-slate-800 border-none outline-none cursor-pointer">
+          <option *ngFor="let a of anneesDispo" [ngValue]="a">{{ a }}</option>
         </select>
       </div>
 
       <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-md px-2.5 py-1.5 text-xs">
         <span class="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Trimestre :</span>
-        <select [(ngModel)]="trimestre" (change)="mois = null; onFiltreChange()" class="bg-transparent font-semibold text-slate-800 border-none outline-none cursor-pointer">
+        <select [(ngModel)]="trimestre" (ngModelChange)="mois = null; onFiltreChange()" class="bg-transparent font-semibold text-slate-800 border-none outline-none cursor-pointer">
           <option *ngFor="let t of trimestres" [ngValue]="t.valeur">{{ t.label }}</option>
         </select>
       </div>
 
       <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-md px-2.5 py-1.5 text-xs">
         <span class="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Mois :</span>
-        <select [(ngModel)]="mois" (change)="trimestre = null; onFiltreChange()" class="bg-transparent font-semibold text-slate-800 border-none outline-none cursor-pointer">
+        <select [(ngModel)]="mois" (ngModelChange)="trimestre = null; onFiltreChange()" class="bg-transparent font-semibold text-slate-800 border-none outline-none cursor-pointer">
           <option *ngFor="let m of moisListe" [ngValue]="m.num">{{ m.nom }}</option>
         </select>
       </div>
@@ -36,6 +36,16 @@
 
   <div *ngIf="loading" class="rounded-lg border border-slate-200 bg-white p-8 text-center text-sm text-slate-500" role="status" aria-live="polite">
     <mat-icon class="mr-2 align-middle animate-spin">sync</mat-icon> Chargement des données du serveur…
+  </div>
+
+  <div *ngIf="!loading && erreurChargement" role="alert"
+       class="flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] text-amber-900">
+    <mat-icon class="text-amber-600">cloud_off</mat-icon>
+    <span class="flex-1 min-w-0">Le suivi BCSU n'a pas pu être chargé : les chiffres ci-dessous ne sont peut-être pas à jour.</span>
+    <button type="button" (click)="chargerDonnees()"
+            class="inline-flex items-center gap-1 rounded-md bg-amber-600 px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-amber-700">
+      <mat-icon class="!text-[16px] !w-4 !h-4">refresh</mat-icon> Réessayer
+    </button>
   </div>
 
   <ng-container *ngIf="!loading">

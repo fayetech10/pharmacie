@@ -1,4 +1,5 @@
 import { Component, OnInit } from '@angular/core';
+import { anneesDisponibles } from '../../../core/utils/annees';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
@@ -16,7 +17,7 @@ export class SuiviBcsuComponent implements OnInit {
   trimestre: number | null = null;
   mois: number | null = null;
 
-  anneesDispo = [2026, 2025, 2024];
+  anneesDispo = anneesDisponibles(2024);
   trimestres = [
     { valeur: null, label: 'Toute l’année' },
     { valeur: 1, label: 'Trimestre 1' },
@@ -43,6 +44,8 @@ export class SuiviBcsuComponent implements OnInit {
 
   bcsuRows: SuiviBcsuRow[] = [];
   loading = false;
+  /** Dernier chargement en échec : les chiffres affichés ne sont pas à jour. */
+  erreurChargement = false;
   private requeteSuivi = 0;
 
   totalFacture = 0;
@@ -63,6 +66,7 @@ export class SuiviBcsuComponent implements OnInit {
   chargerDonnees(): void {
     const requete = ++this.requeteSuivi;
     this.loading = true;
+    this.erreurChargement = false;
     this.srService.getSuiviBcsu({
       annee: this.annee,
       trimestre: this.trimestre ?? undefined,
@@ -71,15 +75,16 @@ export class SuiviBcsuComponent implements OnInit {
       next: (res) => {
         if (requete !== this.requeteSuivi) return;
         this.bcsuRows = res;
-        this.totalFacture = res.reduce((s, b) => s + b.montantFacture, 0);
-        this.totalPaye = res.reduce((s, b) => s + b.montantPaye, 0);
-        this.totalReste = res.reduce((s, b) => s + b.resteAPayer, 0);
-        this.totalBeneficiaires = res.reduce((s, b) => s + b.nombreBeneficiaires, 0);
+        this.totalFacture = res.reduce((s, b) => s + (b.montantFacture || 0), 0);
+        this.totalPaye = res.reduce((s, b) => s + (b.montantPaye || 0), 0);
+        this.totalReste = res.reduce((s, b) => s + (b.resteAPayer || 0), 0);
+        this.totalBeneficiaires = res.reduce((s, b) => s + (b.nombreBeneficiaires || 0), 0);
         this.loading = false;
       },
       error: () => {
         if (requete !== this.requeteSuivi) return;
         this.loading = false;
+        this.erreurChargement = true;
       }
     });
   }

@@ -79,6 +79,30 @@
               </button>
             </ng-container>
 
+            <button *ngIf="canTransmettre" type="button" class="btn btn-primary btn-sm" (click)="transmettreAuCentral()" [disabled]="busy">
+              <mat-icon>send</mat-icon> Transmettre au central
+            </button>
+            <ng-container *ngIf="canRelayerRejetCentral">
+              <button type="button" class="btn btn-outline btn-sm" (click)="renvoyerRejetCentralAStructure()" [disabled]="busy">
+                <mat-icon>undo</mat-icon> Renvoyer à la structure
+              </button>
+              <button type="button" class="btn btn-primary btn-sm" (click)="retransmettreAuCentral()" [disabled]="busy">
+                <mat-icon>send</mat-icon> Renvoyer au central
+              </button>
+            </ng-container>
+            <!-- Niveau central : décision sur une facture transmise, puis paiement. -->
+            <ng-container *ngIf="canReviewCentral">
+              <button type="button" class="btn btn-primary btn-sm" (click)="validerParCentral()" [disabled]="busy">
+                <mat-icon>verified</mat-icon> Valider
+              </button>
+              <button type="button" class="btn btn-danger btn-sm" (click)="rejeterParCentral()" [disabled]="busy">
+                <mat-icon>cancel</mat-icon> Rejeter
+              </button>
+            </ng-container>
+            <button *ngIf="canPayer" type="button" class="btn btn-primary btn-sm" (click)="payerParCentral()" [disabled]="busy">
+              <mat-icon>payments</mat-icon> Enregistrer le paiement
+            </button>
+
             <!-- Menu « trois points » : Envoyer (manuel), Excel, PDF.
                  L'envoi se fait normalement tout seul à la clôture du mois ; « Envoyer
                  maintenant » reste un recours pour clôturer une facture plus tôt. -->

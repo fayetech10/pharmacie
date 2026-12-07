@@ -136,7 +136,16 @@
           <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
         </table>
 
-        <div class="empty-state" *ngIf="pharmacies.length === 0">
+<div class="empty-state" *ngIf="erreurChargement" role="alert">
+          <mat-icon>cloud_off</mat-icon>
+          <p>Impossible de charger les pharmacies.</p>
+          <button type="button" class="btn btn-outline btn-sm" (click)="loadPharmacies()"><mat-icon>refresh</mat-icon> Réessayer</button>
+        </div>
+        <div class="empty-state" *ngIf="chargement && pharmacies.length === 0" role="status">
+          <mat-icon class="animate-spin">autorenew</mat-icon>
+          <p>Chargement des pharmacies…</p>
+        </div>
+        <div class="empty-state" *ngIf="!chargement && !erreurChargement && pharmacies.length === 0">
           <mat-icon>local_pharmacy</mat-icon>
           <p>Aucune pharmacie enregistrée</p>
         </div>
@@ -192,7 +201,7 @@
       </div>
 
       <!-- État vide (mobile uniquement — le desktop l'affiche dans le tableau) -->
-      <div class="empty-state md:!hidden" *ngIf="pharmacies.length === 0">
+      <div class="empty-state md:!hidden" *ngIf="!chargement && !erreurChargement && pharmacies.length === 0">
         <mat-icon>local_pharmacy</mat-icon>
         <p>Aucune pharmacie enregistrée</p>
       </div>

@@ -1,7 +1,8 @@
 import { StatusBadgeComponent } from '../../../shared/status-badge/status-badge.component';
 import { RegimeBadgeComponent } from '../../../shared/regime-badge/regime-badge.component';
 import { Onglet, OngletsComponent } from '../../../shared/onglets/onglets.component';
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
+import { ConfirmService } from '../../../core/services/confirm.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
@@ -23,6 +24,7 @@ import { FeuilleSoinsService } from '../../../core/services/feuille-soins.servic
 import { buildWhatsAppLink } from '../../../core/utils/whatsapp-share';
 import { CarteCsuService } from '../../../core/services/carte-csu.service';
 import { exigeCartePoste } from '../../espace-poste/poste-facturation';
+import { telechargerFichier } from '../../../core/utils/telechargement';
 
 export interface PatientDocument {
   titre: string;
@@ -95,6 +97,7 @@ export class PatientEditDialogComponent {
   templateUrl: './patient-detail.component.html'
 })
 export class PatientDetailComponent implements OnInit {
+  private confirmService = inject(ConfirmService);
   readonly regimeLabels = REGIME_LABELS;
   readonly statutFeuilleLabels = STATUT_FEUILLE_LABELS;
 
@@ -174,15 +177,22 @@ export class PatientDetailComponent implements OnInit {
 
   deletePatient() {
     if (!this.dossier?.patient) return;
-    if (confirm('Êtes-vous sûr de vouloir supprimer ce patient ? Cette action est irréversible.')) {
-      this.patientService.delete(this.dossier.patient.id!).subscribe({
+    const id = this.dossier.patient.id!;
+    this.confirmService.ask({
+      title: 'Supprimer le patient',
+      message: 'Supprimer définitivement ce patient et son dossier ? Cette action est irréversible.',
+      confirmText: 'Supprimer',
+      danger: true
+    }).subscribe(ok => {
+      if (!ok) return;
+      this.patientService.delete(id).subscribe({
         next: () => {
           this.snackBar.open('Patient supprimé avec succès', 'Fermer', { duration: 3000 });
           this.router.navigate(['/dashboard/patients']);
         },
-        error: () => this.snackBar.open('Erreur lors de la suppression', 'Fermer', { duration: 3000 })
+        error: (err) => this.snackBar.open('Suppression impossible : ' + (err?.error?.message || 'erreur inconnue'), 'Fermer', { duration: 4000 })
       });
-    }
+    });
   }
 
   loadDossier() {
@@ -677,12 +687,7 @@ export class PatientDetailComponent implements OnInit {
     this.patientService.getDossierCsuPdf(this.patientId).subscribe({
       next: (blob) => {
         this.isExportingPdf = false;
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `Dossier_Consolide_${currentDossier.patient.nom}_${currentDossier.patient.prenom}.pdf`;
-        a.click();
-        window.URL.revokeObjectURL(url);
+        telechargerFichier(blob, `Dossier_Consolide_${currentDossier.patient.nom}_${currentDossier.patient.prenom}.pdf`);
       },
       error: (err) => {
         this.isExportingPdf = false;

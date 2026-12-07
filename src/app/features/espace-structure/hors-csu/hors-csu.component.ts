@@ -18,7 +18,8 @@ export interface StatService {
   nbActes: number;
 }
 
-import { PageHeaderComponent } from '../../../shared/page-header/page-header.component';
+import { PageHeaderComponent } from '../../../shared/page-header/page-header.component';
+import { telechargerFichier } from '../../../core/utils/telechargement';
 
 @Component({
   selector: 'app-hors-csu',
@@ -292,12 +293,7 @@ export class HorsCsuComponent implements OnInit {
   telechargerRecu(facture: FactureHorsCsu): void {
     this.horsCsu.telechargerRecu(facture.id).subscribe({
       next: blob => {
-        const url = URL.createObjectURL(blob);
-        const lien = document.createElement('a');
-        lien.href = url;
-        lien.download = `recu_${facture.numero}.pdf`;
-        lien.click();
-        URL.revokeObjectURL(url);
+        telechargerFichier(blob, `recu_${facture.numero}.pdf`);
       },
       error: err => this.erreur(err)
     });

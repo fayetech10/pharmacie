@@ -170,9 +170,7 @@
               <span class="font-bold text-emerald-700 font-mono">{{ formatMontant(f.montantSencsu) }}</span>
             </div>
             <div>
-              <span [class]="getStatutBadgeClass(f.statut)" class="rounded-full border px-2.5 py-1 text-[11px] font-bold">
-                {{ getStatutLibelle(f.statut) }}
-              </span>
+              <app-status-badge [statut]="f.statut"></app-status-badge>
             </div>
           </div>
 
@@ -214,9 +212,7 @@
           {{ getMoisLibelle(factureEnControle.mois) }} {{ factureEnControle.annee }}
         </span>
       </div>
-      <span [class]="getStatutBadgeClass(factureEnControle.statut)" class="rounded-full border px-2.5 py-0.5 text-[11px] font-bold">
-        {{ getStatutLibelle(factureEnControle.statut) }}
-      </span>
+      <app-status-badge [statut]="factureEnControle.statut"></app-status-badge>
     </div>
 
     <!-- Motif du rejet de la facture si présent -->
@@ -597,7 +593,7 @@
           <mat-icon class="!text-base !w-4 !h-4 text-rose-600">report_problem</mat-icon>
           <span>Motivation du Rejet — Niveau {{ typeRejetActuel }}</span>
         </div>
-        <button (click)="afficherModalRejet = false" class="text-slate-400 hover:text-slate-600 transition cursor-pointer">
+        <button aria-label="Fermer" (click)="afficherModalRejet = false" class="text-slate-400 hover:text-slate-600 transition cursor-pointer">
           <mat-icon class="!text-lg !w-5 !h-5">close</mat-icon>
         </button>
       </div>

@@ -21,7 +21,8 @@ import { PaginerPipe } from '../../../shared/pagination/paginer.pipe';
  * ligne <b>au nom de la structure</b>, qui prime sur la nationale sans la modifier — c'est
  * ce qui permet à deux postes d'avoir deux prix sur la même prestation.</p>
  */
-import { PageHeaderComponent } from '../../../shared/page-header/page-header.component';
+import { PageHeaderComponent } from '../../../shared/page-header/page-header.component';
+import { telechargerFichier } from '../../../core/utils/telechargement';
 
 @Component({
   selector: 'app-parametres-structure',
@@ -73,7 +74,7 @@ export class ParametresStructureComponent implements OnInit {
     const terme = this.recherche.trim().toLowerCase();
     return this.mesTarifs.filter(t =>
       (!this.filtreService || (t.categorie || '') === this.filtreService)
-      && (!terme || t.designation.toLowerCase().includes(terme) || t.code.toLowerCase().includes(terme)));
+      && (!terme || (t.designation || '').toLowerCase().includes(terme) || (t.code || '').toLowerCase().includes(terme)));
   }
 
   get nombreActifs(): number {
@@ -175,12 +176,7 @@ export class ParametresStructureComponent implements OnInit {
   telechargerModele(): void {
     this.horsCsu.telechargerModeleTarifs().subscribe({
       next: blob => {
-        const url = URL.createObjectURL(blob);
-        const lien = document.createElement('a');
-        lien.href = url;
-        lien.download = 'modele_prestations.xlsx';
-        lien.click();
-        URL.revokeObjectURL(url);
+        telechargerFichier(blob, 'modele_prestations.xlsx');
       },
       error: err => this.erreur(err)
     });

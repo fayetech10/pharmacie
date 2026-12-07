@@ -11,9 +11,15 @@
     <div class="bg-white rounded-xl shadow-sm border border-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
       <h3 class="text-sm font-bold text-slate-900 m-0">Structures sanitaires</h3>
 
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2">
+        <label for="filtre-statut-entonnoir" class="text-xs font-semibold text-slate-500">Statut :</label>
+        <select id="filtre-statut-entonnoir" [ngModel]="filtreStatutGlobal" (ngModelChange)="changerFiltreStatutGlobal($event)"
+                class="text-xs font-bold border rounded-lg px-2.5 py-1.5 cursor-pointer"
+                [ngClass]="filtreStatutGlobal === 'ENVOYEE' ? 'bg-slate-50 border-slate-200' : 'bg-emerald-50 border-emerald-300 text-emerald-800'">
+          <option *ngFor="let f of filtresStatut" [ngValue]="f.valeur">{{ f.libelle }}</option>
+        </select>
         <span class="text-xs font-semibold text-slate-500">Année :</span>
-        <select [(ngModel)]="annee" (change)="initialiserStructures()" class="text-xs font-bold bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 cursor-pointer">
+        <select [(ngModel)]="annee" (ngModelChange)="initialiserStructures()" class="text-xs font-bold bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 cursor-pointer">
           <option *ngFor="let a of anneesDispo" [ngValue]="a">{{ a }}</option>
         </select>
         <span class="text-xs font-semibold text-slate-500">Mois :</span>
@@ -70,7 +76,7 @@
             </tr>
             <tr *ngIf="structures.length === 0">
               <td colspan="3" class="py-8 text-center text-slate-400 text-xs italic">
-                Aucune facture envoyée ou à traiter pour la période sélectionnée.
+                Aucune facture « {{ libelleFiltreStatutGlobal }} » pour la période sélectionnée.
               </td>
             </tr>
           </tbody>
@@ -103,7 +109,7 @@
         </div>
       </div>
       <div *ngIf="structures.length === 0" class="md:hidden p-6 text-center text-slate-400 text-xs italic">
-        Aucune facture envoyée ou à traiter pour la période sélectionnée.
+        Aucune facture « {{ libelleFiltreStatutGlobal }} » pour la période sélectionnée.
       </div>
     </div>
   </div>
@@ -155,6 +161,7 @@
             <option value="REJETEE">Rejetée</option>
             <option value="VALIDEE">Validée / payée</option>
             <option value="EN_COURS">En cours</option>
+            <option value="A_TRANSMETTRE">À transmettre au NC</option>
             <option value="AUTRE">Autre statut</option>
           </select>
 
@@ -333,6 +340,7 @@
           <option value="REJETEE">Rejetée</option>
           <option value="VALIDEE">Validée / payée</option>
           <option value="EN_COURS">En cours</option>
+          <option value="A_TRANSMETTRE">À transmettre au NC</option>
           <option value="AUTRE">Autre statut</option>
         </select>
         <button (click)="allerAuNiveau(2)" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 transition cursor-pointer">
@@ -766,7 +774,7 @@
             <p class="text-[11px] text-slate-500 font-mono">Matricule : {{ patientSelectionnePourDossier?.matricule }}</p>
           </div>
         </div>
-        <button (click)="fermerModalDossier()" class="text-slate-400 hover:text-slate-600 p-1 rounded-md transition cursor-pointer">
+        <button aria-label="Fermer" (click)="fermerModalDossier()" class="text-slate-400 hover:text-slate-600 p-1 rounded-md transition cursor-pointer">
           <mat-icon class="!text-lg !w-5 !h-5">close</mat-icon>
         </button>
       </div>
@@ -800,7 +808,7 @@
         <h3 class="text-sm font-semibold text-slate-900 flex items-center gap-2">
           <mat-icon class="!text-base !w-4 !h-4 text-emerald-700">edit</mat-icon> Modifier la prestation
         </h3>
-        <button (click)="afficherModalModifPrestation = false" class="text-slate-400 hover:text-slate-600 transition cursor-pointer">
+        <button aria-label="Fermer" (click)="afficherModalModifPrestation = false" class="text-slate-400 hover:text-slate-600 transition cursor-pointer">
           <mat-icon class="!text-lg !w-5 !h-5">close</mat-icon>
         </button>
       </div>
@@ -869,7 +877,7 @@
         <h3 class="text-sm font-semibold text-slate-900 flex items-center gap-2">
           <mat-icon class="!text-base !w-4 !h-4 text-rose-600">warning</mat-icon> Supprimer la prestation
         </h3>
-        <button (click)="afficherModalSupprPrestation = false" class="text-slate-400 hover:text-slate-600 transition cursor-pointer">
+        <button aria-label="Fermer" (click)="afficherModalSupprPrestation = false" class="text-slate-400 hover:text-slate-600 transition cursor-pointer">
           <mat-icon class="!text-lg !w-5 !h-5">close</mat-icon>
         </button>
       </div>
@@ -905,7 +913,7 @@
         <h3 class="text-sm font-semibold text-slate-900 flex items-center gap-2">
           <mat-icon class="!text-base !w-4 !h-4 text-rose-600">delete_forever</mat-icon> Supprimer définitivement la facture
         </h3>
-        <button (click)="afficherModalSupprFacture = false" class="text-slate-400 hover:text-slate-600 transition cursor-pointer">
+        <button aria-label="Fermer" (click)="afficherModalSupprFacture = false" class="text-slate-400 hover:text-slate-600 transition cursor-pointer">
           <mat-icon class="!text-lg !w-5 !h-5">close</mat-icon>
         </button>
       </div>
@@ -946,7 +954,7 @@
             <p class="text-[11px] text-rose-600">Niveau : {{ typeRejetActuel === 'FACTURE' ? 'Facture entière' : typeRejetActuel === 'PATIENT' ? 'Ligne patient' : 'Ligne de prestation' }}</p>
           </div>
         </div>
-        <button (click)="afficherModalRejet = false" class="text-slate-400 hover:text-slate-600 transition cursor-pointer">
+        <button aria-label="Fermer" (click)="afficherModalRejet = false" class="text-slate-400 hover:text-slate-600 transition cursor-pointer">
           <mat-icon class="!text-lg !w-5 !h-5">close</mat-icon>
         </button>
       </div>

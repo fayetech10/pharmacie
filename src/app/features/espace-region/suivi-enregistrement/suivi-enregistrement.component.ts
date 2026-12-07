@@ -1,4 +1,6 @@
 import { Component, OnInit, DestroyRef, inject } from '@angular/core';
+import { StatusBadgeComponent } from '../../../shared/status-badge/status-badge.component';
+import { apparenceStatut } from '../../../core/models/statuts';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
@@ -81,7 +83,7 @@ interface InfoPatient {
 @Component({
   selector: 'app-suivi-enregistrement',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, MatTabsModule, MatTooltipModule, MatSnackBarModule, PaginationComponent, PaginerPipe, SkeletonListComponent, DossierPatientContenuComponent],
+  imports: [StatusBadgeComponent, CommonModule, FormsModule, MatIconModule, MatTabsModule, MatTooltipModule, MatSnackBarModule, PaginationComponent, PaginerPipe, SkeletonListComponent, DossierPatientContenuComponent],
   templateUrl: './suivi-enregistrement.component.html'
 })
 export class SuiviEnregistrementComponent implements OnInit {
@@ -462,11 +464,14 @@ export class SuiviEnregistrementComponent implements OnInit {
       if (posteExistant) {
         this.appliquerPosteSelectionne(posteExistant);
       } else {
-        this.srService.getPostesPolarises(did, this.annee, this.moisSuivi).subscribe(list => {
-          this.postesDuDistrict = list;
-          this.recalculerPostes();
-          const poste = list.find(p => p.id === pid);
-          if (poste) this.appliquerPosteSelectionne(poste);
+        this.srService.getPostesPolarises(did, this.annee, this.moisSuivi).subscribe({
+          next: list => {
+            this.postesDuDistrict = list;
+            this.recalculerPostes();
+            const poste = list.find(p => p.id === pid);
+            if (poste) this.appliquerPosteSelectionne(poste);
+          },
+          error: () => this.snackBar.open('Impossible de charger les postes de ce district.', 'Fermer', { duration: 5000 })
         });
       }
       return;
@@ -764,8 +769,8 @@ export class SuiviEnregistrementComponent implements OnInit {
     this.structuresFiltrees = this.hopitauxActifs.filter(s => {
       if (statut && s.statutSuiviPeriode !== statut) return false;
       if (qStruct) {
-        const match = s.nom.toLowerCase().includes(qStruct) ||
-                      s.code.toLowerCase().includes(qStruct) ||
+        const match = (s.nom || '').toLowerCase().includes(qStruct) ||
+                      (s.code || '').toLowerCase().includes(qStruct) ||
                       s.districtNom.toLowerCase().includes(qStruct);
         if (!match) return false;
       }
@@ -775,7 +780,7 @@ export class SuiviEnregistrementComponent implements OnInit {
     this.districtsFiltres = this.districts.filter(d => {
       if (statut && d.statutSuiviPeriode !== statut) return false;
       if (qStruct) {
-        if (!d.nom.toLowerCase().includes(qStruct) && !d.code.toLowerCase().includes(qStruct)) return false;
+        if (!(d.nom || '').toLowerCase().includes(qStruct) && !(d.code || '').toLowerCase().includes(qStruct)) return false;
       }
       return true;
     }).sort((a, b) => {
@@ -790,8 +795,8 @@ export class SuiviEnregistrementComponent implements OnInit {
       if (!p.actif) return false;
       if (statut && p.statutSuiviPeriode !== statut) return false;
       if (qPharma) {
-        const match = p.nom.toLowerCase().includes(qPharma) ||
-                      p.code.toLowerCase().includes(qPharma) ||
+        const match = (p.nom || '').toLowerCase().includes(qPharma) ||
+                      (p.code || '').toLowerCase().includes(qPharma) ||
                       p.ville.toLowerCase().includes(qPharma);
         if (!match) return false;
       }
@@ -816,12 +821,12 @@ export class SuiviEnregistrementComponent implements OnInit {
     this.postesFiltres = this.postesDuDistrict.filter(p =>
       (afficherSansSaisie || p.nombreFactures > 0) &&
       (!statut || p.statutSuiviPeriode === statut) &&
-      (!qPoste || p.nom.toLowerCase().includes(qPoste) || p.code.toLowerCase().includes(qPoste))
+      (!qPoste || (p.nom || '').toLowerCase().includes(qPoste) || (p.code || '').toLowerCase().includes(qPoste))
     );
 
     this.hopitauxFiltres = this.hopitauxDuDistrict.filter(p =>
       (!statut || p.statutSuiviPeriode === statut) &&
-      (!qPoste || p.nom.toLowerCase().includes(qPoste) || p.code.toLowerCase().includes(qPoste))
+      (!qPoste || (p.nom || '').toLowerCase().includes(qPoste) || (p.code || '').toLowerCase().includes(qPoste))
     );
 
     this.postesPolarisesFiltres = this.postesFiltres.filter(p => p.type === 'PS');
@@ -1080,12 +1085,12 @@ export class SuiviEnregistrementComponent implements OnInit {
       return;
     }
     this.patientsFiltres = this.patientsDeLaFacture.filter(p =>
-      p.nom.toLowerCase().includes(q) ||
-      p.prenom.toLowerCase().includes(q) ||
-      p.matricule.toLowerCase().includes(q) ||
+      (p.nom || '').toLowerCase().includes(q) ||
+      (p.prenom || '').toLowerCase().includes(q) ||
+      (p.matricule || '').toLowerCase().includes(q) ||
       p.cni.toLowerCase().includes(q) ||
       (p.datePriseEnCharge && p.datePriseEnCharge.includes(q)) ||
-      p.prestations.some(pr => pr.designation.toLowerCase().includes(q) || pr.codeActe.toLowerCase().includes(q))
+      p.prestations.some(pr => (pr.designation || '').toLowerCase().includes(q) || pr.codeActe.toLowerCase().includes(q))
     );
   }
 
@@ -1391,37 +1396,10 @@ export class SuiviEnregistrementComponent implements OnInit {
   }
 
   getStatutLibelle(statut: string): string {
-    switch (statut) {
-      case 'BROUILLON': return 'Brouillon';
-      case 'SOUMISE_CS': return 'Envoyée au district';
-      case 'REJETEE_CS': return 'Rejetée par le district';
-      case 'A_TRAITER': return 'À traiter';
-      case 'EN_COURS_SR': return 'En cours SR';
-      case 'VALIDEE_SR': return 'Validée SR';
-      case 'REJETEE_SR': return 'Rejetée SR';
-      case 'ENVOYEE_NC': return 'Envoyée au NC';
-      case 'VALIDEE_NC': return 'Validée NC';
-      case 'REJETEE_NC': return 'Rejetée NC';
-      case 'PAYEE': return 'Payée';
-      default: return statut;
-    }
+    // Source unique des statuts (core/models/statuts.ts).
+    return apparenceStatut(statut).libelle;
   }
 
-  getStatutBadgeClass(statut: string): string {
-    switch (statut) {
-      case 'BROUILLON': return 'bg-slate-100 text-slate-700 border border-slate-300';
-      case 'SOUMISE_CS': return 'bg-blue-100 text-blue-800 border border-blue-300';
-      case 'A_TRAITER': return 'bg-amber-100 text-amber-800 border border-amber-300';
-      case 'EN_COURS_SR': return 'bg-blue-100 text-blue-800 border border-blue-300';
-      case 'VALIDEE_SR': return 'bg-emerald-100 text-emerald-800 border border-emerald-300';
-      case 'REJETEE_SR': return 'bg-rose-100 text-rose-800 border border-rose-300';
-      case 'REJETEE_CS':
-      case 'REJETEE_NC': return 'bg-rose-100 text-rose-800 border border-rose-300';
-      case 'ENVOYEE_NC': return 'bg-blue-200 text-blue-900 border border-blue-400';
-      case 'PAYEE': return 'bg-purple-100 text-purple-800 border border-purple-300';
-      default: return 'bg-slate-100 text-slate-700 border border-slate-300';
-    }
-  }
 
   formatMontant(m: number): string {
     return (m || 0).toLocaleString('fr-FR') + ' F CFA';

@@ -362,7 +362,7 @@
           <tr *ngFor="let c of controleurs" class="hover:bg-slate-50 transition-colors">
             <td class="py-3.5 px-4 font-bold text-slate-900 flex items-center gap-2.5">
               <div class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold text-xs uppercase">
-                {{ c.prenom.charAt(0) }}{{ c.nom.charAt(0) }}
+                {{ (c.prenom || '?').charAt(0) }}{{ (c.nom || '?').charAt(0) }}
               </div>
               <span>{{ c.prenom }} {{ c.nom }}</span>
             </td>
@@ -406,7 +406,7 @@
         <h3 class="text-sm font-semibold text-slate-900 flex items-center gap-2">
           <mat-icon class="!text-base !w-4 !h-4 text-emerald-700">person_add</mat-icon> Créer un compte Contrôleur SR
         </h3>
-        <button (click)="afficherModalControleur = false" class="text-slate-400 hover:text-slate-600 transition cursor-pointer">
+        <button aria-label="Fermer" (click)="afficherModalControleur = false" class="text-slate-400 hover:text-slate-600 transition cursor-pointer">
           <mat-icon class="!text-lg !w-5 !h-5">close</mat-icon>
         </button>
       </div>
@@ -455,7 +455,7 @@
         <h3 class="text-sm font-semibold text-slate-900 flex items-center gap-2">
           <mat-icon class="!text-base !w-4 !h-4 text-emerald-700">key</mat-icon> Identifiants d'accès
         </h3>
-        <button (click)="afficherModalAcces = false" class="text-slate-400 hover:text-slate-600 transition cursor-pointer">
+        <button aria-label="Fermer" (click)="afficherModalAcces = false" class="text-slate-400 hover:text-slate-600 transition cursor-pointer">
           <mat-icon class="!text-lg !w-5 !h-5">close</mat-icon>
         </button>
       </div>
@@ -598,7 +598,7 @@
         <h3 class="text-sm font-semibold text-slate-900 flex items-center gap-2">
           <mat-icon class="!text-base !w-4 !h-4 text-emerald-700">add_business</mat-icon> Nouvelle structure sanitaire
         </h3>
-        <button (click)="afficherModalStructure = false" class="text-slate-400 hover:text-slate-600 transition cursor-pointer"><mat-icon class="!text-lg !w-5 !h-5">close</mat-icon></button>
+        <button aria-label="Fermer" (click)="afficherModalStructure = false" class="text-slate-400 hover:text-slate-600 transition cursor-pointer"><mat-icon class="!text-lg !w-5 !h-5">close</mat-icon></button>
       </div>
 
       <div class="p-5 space-y-3.5 text-xs">
@@ -644,7 +644,7 @@
         <h3 class="text-sm font-semibold text-slate-900 flex items-center gap-2">
           <mat-icon class="!text-base !w-4 !h-4 text-emerald-700">local_pharmacy</mat-icon> Nouvelle pharmacie d'officine
         </h3>
-        <button (click)="afficherModalPharmacie = false" class="text-slate-400 hover:text-slate-600 transition cursor-pointer"><mat-icon class="!text-lg !w-5 !h-5">close</mat-icon></button>
+        <button aria-label="Fermer" (click)="afficherModalPharmacie = false" class="text-slate-400 hover:text-slate-600 transition cursor-pointer"><mat-icon class="!text-lg !w-5 !h-5">close</mat-icon></button>
       </div>
 
       <div class="p-5 space-y-3.5 text-xs">

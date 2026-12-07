@@ -17,6 +17,7 @@ import { ConfirmService } from '../../../core/services/confirm.service';
 import { RegimeBadgeComponent } from '../../../shared/regime-badge/regime-badge.component';
 import { StatusBadgeComponent } from '../../../shared/status-badge/status-badge.component';
 import { MOIS, libelleRegimePoste } from '../../espace-poste/poste-facturation';
+import { telechargerFichier } from '../../../core/utils/telechargement';
 
 /**
  * Reprise, par le Service Régional, des factures déjà générées par l'application utilisée
@@ -140,12 +141,7 @@ export class ImportFacturesComponent implements OnInit {
       numeroOrigine: this.numeroOrigine
     }).subscribe({
       next: blob => {
-        const url = URL.createObjectURL(blob);
-        const lien = document.createElement('a');
-        lien.href = url;
-        lien.download = `modele_facture_${regime.toLowerCase()}.xlsx`;
-        lien.click();
-        URL.revokeObjectURL(url);
+        telechargerFichier(blob, `modele_facture_${regime.toLowerCase()}.xlsx`);
       },
       error: err => this.erreur(err)
     });
@@ -160,6 +156,8 @@ export class ImportFacturesComponent implements OnInit {
   }
 
   /** Un choix a changé : l'aperçu d'un fichier déjà déposé ne vaut plus, on revérifie. */
+  private requeteVerification = 0;
+
   onChoix() {
     this.verifier();
   }
@@ -168,11 +166,13 @@ export class ImportFacturesComponent implements OnInit {
   verifier() {
     this.apercu = null;
     this.resultat = null;
-    if (!this.pret || !this.fichier) return;
+    const requete = ++this.requeteVerification;
+    if (!this.pret || !this.fichier) { this.verification = false; return; }
     this.verification = true;
+    // Seule la dernière simulation compte : un choix modifié pendant l'appel l'annule.
     this.structureService.importerFactures(this.choix, this.fichier, true).subscribe({
-      next: apercu => { this.verification = false; this.apercu = apercu; },
-      error: err => { this.verification = false; this.erreur(err); }
+      next: apercu => { if (requete !== this.requeteVerification) return; this.verification = false; this.apercu = apercu; },
+      error: err => { if (requete !== this.requeteVerification) return; this.verification = false; this.erreur(err); }
     });
   }
 

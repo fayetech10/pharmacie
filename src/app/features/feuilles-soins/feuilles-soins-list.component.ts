@@ -1,4 +1,5 @@
 import { Component, OnInit } from '@angular/core';
+import { anneesDisponibles } from '../../core/utils/annees';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
@@ -41,7 +42,7 @@ export class FeuillesSoinsListComponent implements OnInit {
   filterMois = 0;
   filterAnnee = 0;
   filterRegime = '';
-  anneesDispo: number[] = [2023, 2024, 2025, 2026, 2027];
+  anneesDispo: number[] = anneesDisponibles(2023, 'asc', 1);
 
   constructor(
     private feuilleService: FeuilleSoinsService,

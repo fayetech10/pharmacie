@@ -21,6 +21,12 @@
     </div>
   </div>
 
+  <p *ngIf="filtresIndisponibles" role="status"
+     class="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] text-amber-900">
+    <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-amber-600">cloud_off</mat-icon>
+    Filtres région / district incomplets (référentiel indisponible) : la liste reste complète.
+  </p>
+
   <div class="mb-4">
     <app-onglets libelle="Statut des factures" [onglets]="ongletsStatut" [(selection)]="onglet"></app-onglets>
   </div>
@@ -28,7 +34,7 @@
   <ng-container *ngFor="let o of ongletsStatut">
     <ng-container *ngIf="o.cle === onglet">
       <app-factures-list displayMode="STRUCTURE" [monthlyView]="true"
-        [allowedStatuses]="[o.statut]" [showToolbar]="false" [providerIds]="providerIds"></app-factures-list>
+        [allowedStatuses]="[o.statut]" [showPaymentButton]="o.statut === 'VALIDEE_NC'" [showToolbar]="false" [providerIds]="providerIds"></app-factures-list>
     </ng-container>
   </ng-container>
 </div>

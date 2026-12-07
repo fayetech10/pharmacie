@@ -52,10 +52,15 @@
             </button>
 
             <ng-container *ngIf="(authService.isServiceRegional() && facture.statut === 'ENVOYEE')
-                                 || (authService.isServiceCentral() && facture.statut === 'VALIDEE_SR')">
+                                 || (authService.isServiceCentral() && facture.statut === 'ENVOYEE_NC')">
               <button type="button" class="btn btn-primary btn-sm" (click)="valider()"><mat-icon>task_alt</mat-icon> Valider</button>
               <button type="button" class="btn btn-danger btn-sm" (click)="rejeter()"><mat-icon>cancel</mat-icon> Rejeter</button>
             </ng-container>
+
+            <button type="button" class="btn btn-primary btn-sm"
+                    *ngIf="authService.isServiceRegional() && facture.statut === 'VALIDEE_SR'" (click)="transmettreAuCentral()">
+              <mat-icon>send</mat-icon> Transmettre au niveau central
+            </button>
 
             <ng-container *ngIf="authService.isServiceRegional() && facture.statut === 'REJETEE_NC'">
               <button type="button" class="btn btn-outline btn-sm" (click)="renvoyerAPharmacie()"><mat-icon>undo</mat-icon> Renvoyer à la pharmacie</button>

@@ -270,7 +270,9 @@ export const routes: Routes = [
         canActivate: [roleGuard],
         data: { roles: [Role.ADMIN, Role.SERVICE_REGIONAL, Role.SERVICE_CENTRAL] },
         loadComponent: () => import('./features/structures-sanitaires/structures-sanitaires.component').then(m => m.StructuresSanitairesComponent)
-      }
+      },
+      { path: '**', redirectTo: '' }
     ]
-  }
+  },
+  { path: '**', redirectTo: '/dashboard' }
 ];

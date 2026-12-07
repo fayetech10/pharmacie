@@ -18,6 +18,7 @@ import { StructureSanitaire, StructureSanitaireRequest, typeEffectifStructure } 
 import { Pharmacie } from '../../../core/models/pharmacie.model';
 import { District } from '../../../core/models/referentiel.model';
 import { User, Role } from '../../../core/models/user.model';
+import { telechargerFichier } from '../../../core/utils/telechargement';
 
 const SANS_DISTRICT = '__sans_district__';
 
@@ -387,12 +388,7 @@ export class ParametrageSrComponent implements OnInit {
   }
 
   private telechargerBlob(blob: Blob, nomFichier: string): void {
-    const url = window.URL.createObjectURL(blob);
-    const lien = document.createElement('a');
-    lien.href = url;
-    lien.download = nomFichier;
-    lien.click();
-    window.URL.revokeObjectURL(url);
+    telechargerFichier(blob, nomFichier);
   }
 
   creerStructure(): void {
@@ -466,10 +462,15 @@ export class ParametrageSrComponent implements OnInit {
 
   basculerStructure(s: StructureSanitaire): void {
     s.actif = !s.actif;
-    this.structureService.basculerActivation(s.id, s.actif).subscribe({
-      error: () => {}
+    const etat = s.actif;
+    this.structureService.basculerActivation(s.id, etat).subscribe({
+      next: () => this.snackBar.open(`Structure ${s.nom} ${etat ? 'activée' : 'désactivée'}.`, 'OK', { duration: 2500 }),
+      error: (err) => {
+        // Le serveur a refusé : l'interrupteur revient à sa position réelle.
+        s.actif = !etat;
+        this.snackBar.open('Changement refusé : ' + (err?.error?.message || 'erreur serveur'), 'Fermer', { duration: 5000 });
+      }
     });
-    this.snackBar.open(`Structure ${s.nom} ${s.actif ? 'activée' : 'désactivée'}.`, 'OK', { duration: 2500 });
   }
 
   estPosteSante(s: StructureSanitaire): boolean {
@@ -701,11 +702,16 @@ export class ParametrageSrComponent implements OnInit {
   }
 
   basculerAgentBcsu(u: User): void {
+    if (!u.id) return;
     u.actif = !u.actif;
-    if (u.id) {
-      this.userService.basculerActivation(u.id, u.actif).subscribe({ error: () => {} });
-    }
-    this.snackBar.open(`Agent BCSU ${u.prenom} ${u.nom} ${u.actif ? 'activé' : 'désactivé'}.`, 'OK', { duration: 2500 });
+    const etat = u.actif;
+    this.userService.basculerActivation(u.id, etat).subscribe({
+      next: () => this.snackBar.open(`Agent BCSU ${u.prenom} ${u.nom} ${etat ? 'activé' : 'désactivé'}.`, 'OK', { duration: 2500 }),
+      error: (err) => {
+        u.actif = !etat;
+        this.snackBar.open('Changement refusé : ' + (err?.error?.message || 'erreur serveur'), 'Fermer', { duration: 5000 });
+      }
+    });
   }
 
   afficherAcces(info: { titre: string; identifiant: string; motDePasse: string; email: string; role: string }): void {

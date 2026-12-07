@@ -42,7 +42,7 @@
   <div *ngIf="importResult" class="mb-4 py-3.5 px-4 rounded-[10px] bg-emerald-50 border border-emerald-200">
     <div class="flex justify-between items-center gap-2.5">
       <strong>Import des postes de santé : {{ importResult.importes }} importé(s), {{ importResult.echecs }} échec(s)</strong>
-      <button class="btn btn-outline" type="button" (click)="fermerImportResult()"><mat-icon>close</mat-icon></button>
+      <button aria-label="Fermer" class="btn btn-outline" type="button" (click)="fermerImportResult()"><mat-icon>close</mat-icon></button>
     </div>
     <ul *ngIf="importResult.erreurs.length" class="mt-2 mb-0 pl-[18px] text-red-700 text-[13px]">
       <li *ngFor="let e of importResult.erreurs">{{ e }}</li>
@@ -103,6 +103,12 @@
   </div>
 
   <!-- Skeleton Loader pendant le chargement -->
+  <div *ngIf="!loading && erreurChargement" role="alert"
+       class="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] text-amber-900">
+    <mat-icon class="text-amber-600">cloud_off</mat-icon>
+    <span class="flex-1 min-w-0">Impossible de charger les structures sanitaires.</span>
+    <button type="button" class="btn btn-outline btn-sm" (click)="load()"><mat-icon>refresh</mat-icon> Réessayer</button>
+  </div>
   <div *ngIf="loading" class="space-y-3 animate-pulse mb-6">
     <div *ngFor="let i of [1,2,3,4]" class="bg-white rounded-xl p-4 border border-gray-200 shadow-sm flex items-center justify-between gap-4">
       <div class="space-y-2 flex-1">
@@ -186,7 +192,7 @@
     <tr mat-header-row *matHeaderRowDef="colonnes"></tr>
     <tr mat-row *matRowDef="let row; columns: colonnes;"></tr>
   </table>
-  <div class="empty-state" *ngIf="structures.length === 0">
+  <div class="empty-state" *ngIf="!loading && !erreurChargement && structures.length === 0">
     <mat-icon>local_hospital</mat-icon>
     <p>Aucune structure enregistrée</p>
   </div>
@@ -260,7 +266,7 @@
 <app-pagination #pg [total]="structuresFiltrees.length"></app-pagination>
 
 <!-- État vide (mobile) -->
-<div class="empty-state md:!hidden" *ngIf="structures.length === 0">
+<div class="empty-state md:!hidden" *ngIf="!loading && !erreurChargement && structures.length === 0">
   <mat-icon>local_hospital</mat-icon>
   <p>Aucune structure enregistrée</p>
 </div>

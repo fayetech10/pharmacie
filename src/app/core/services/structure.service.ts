@@ -213,6 +213,36 @@ export class StructureService {
     return this.api.post<FactureStructure>(`/factures-structure/${id}/assigner-automatiquement`, {});
   }
   /** Service Régional : rejette une facture reçue (ENVOYEE → REJETEE_SR), motif obligatoire. */
+  /** Service Régional : transmission au niveau central (VALIDEE_SR → ENVOYEE_NC). */
+  transmettreAuCentral(id: string): Observable<FactureStructure> {
+    return this.api.post<FactureStructure>(`/factures-structure/${id}/transmettre-central`, {});
+  }
+
+  /** Service Régional, après un rejet du central : renvoi à la structure (REJETEE_NC → REJETEE_SR). */
+  renvoyerRejetCentralAStructure(id: string): Observable<FactureStructure> {
+    return this.api.post<FactureStructure>(`/factures-structure/${id}/renvoyer-structure`, {});
+  }
+
+  /** Service Régional, après un rejet du central : retransmission (REJETEE_NC → ENVOYEE_NC). */
+  retransmettreAuCentral(id: string): Observable<FactureStructure> {
+    return this.api.post<FactureStructure>(`/factures-structure/${id}/renvoyer-central`, {});
+  }
+
+  /** Niveau central : validation d'une facture transmise (ENVOYEE_NC → VALIDEE_NC). */
+  validerParCentral(id: string, commentaire?: string): Observable<FactureStructure> {
+    return this.api.post<FactureStructure>(`/factures-structure/${id}/valider-central`, { commentaire });
+  }
+
+  /** Niveau central : rejet motivé d'une facture transmise (ENVOYEE_NC → REJETEE_NC). */
+  rejeterParCentral(id: string, motif: string): Observable<FactureStructure> {
+    return this.api.post<FactureStructure>(`/factures-structure/${id}/rejeter-central`, { commentaire: motif });
+  }
+
+  /** Niveau central : enregistrement du paiement (VALIDEE_NC → PAYEE). */
+  payerParCentral(id: string): Observable<FactureStructure> {
+    return this.api.post<FactureStructure>(`/factures-structure/${id}/payer`, {});
+  }
+
   rejeterFacture(id: string, motif: string): Observable<FactureStructure> {
     return this.api.post<FactureStructure>(`/factures-structure/${id}/rejeter`, { commentaire: motif });
   }

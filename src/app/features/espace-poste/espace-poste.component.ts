@@ -12,9 +12,10 @@ import { AuthService } from '../../core/services/auth.service';
 import { TuileActiviteComponent } from '../../shared/tuile-activite/tuile-activite.component';
 import { StructureService } from '../../core/services/structure.service';
 import { FactureStructure } from '../../core/models/structure.model';
-import { MOIS, estForfaitaire, libelleRegimePoste, telecharger } from './poste-facturation';
+import { MOIS, estForfaitaire, estModifiable, libelleRegimePoste, telecharger } from './poste-facturation';
 
 const RAPPEL_FACTURE_POSTE_KEY = 'csu_rappel_facture_poste_affiche';
+const RAPPEL_ENVOI_FACTURE_POSTE_KEY = 'csu_rappel_envoi_facture_poste_affiche';
 const FACTURES_POSTE_TELECHARGEES_KEY = 'csu_factures_poste_telechargees:';
 
 /**
@@ -45,7 +46,9 @@ export class EspacePosteComponent implements OnInit {
   selectedTab = 0;
   structureNom = '';
   structureRattachementNom = '';
+  facturesAEnvoyer: FactureStructure[] = [];
   facturesValideesAtelecharger: FactureStructure[] = [];
+  rappelFactureActif: 'ENVOI' | 'TELECHARGEMENT' | null = null;
   telechargementFactureId: string | null = null;
   readonly moisNoms = MOIS;
   readonly libelleRegime = libelleRegimePoste;
@@ -61,7 +64,7 @@ export class EspacePosteComponent implements OnInit {
     const user = this.authService.getCurrentUser();
     this.structureNom = user?.structureNom || 'Poste de Santé';
     this.structureRattachementNom = user?.structureRattachementNom || '';
-    this.proposerTelechargementFactureValidee();
+    this.proposerRappelsFactures();
 
     this.route.queryParamMap
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -73,27 +76,65 @@ export class EspacePosteComponent implements OnInit {
       });
   }
 
-  private proposerTelechargementFactureValidee(): void {
+  private proposerRappelsFactures(): void {
     if (!this.authService.isPosteDeSante() || this.authService.estSessionHorsLigne()) return;
+    let rappelEnvoiDejaAffiche = false;
+    let rappelTelechargementDejaAffiche = false;
     try {
-      if (sessionStorage.getItem(RAPPEL_FACTURE_POSTE_KEY)) return;
+      rappelEnvoiDejaAffiche = !!sessionStorage.getItem(RAPPEL_ENVOI_FACTURE_POSTE_KEY);
+      rappelTelechargementDejaAffiche = !!sessionStorage.getItem(RAPPEL_FACTURE_POSTE_KEY);
     } catch { /* le rappel reste utilisable si le stockage du navigateur est bloqué */ }
+    if (rappelEnvoiDejaAffiche && rappelTelechargementDejaAffiche) return;
 
     this.structureService.getFactures({ fresh: true }).subscribe({
       next: factures => {
+        const maintenant = new Date();
+        const anneeCourante = maintenant.getFullYear();
+        const moisCourant = maintenant.getMonth() + 1;
         const dejaTelechargees = this.facturesTelechargees();
+        this.facturesAEnvoyer = rappelEnvoiDejaAffiche ? [] : (factures || [])
+          .filter(f => !f.etape
+            && estModifiable(f.statut)
+            && (f.nombreDossiersACompleter || 0) === 0
+            && (f.lignes?.length || 0) > 0
+            && (f.annee < anneeCourante || (f.annee === anneeCourante && f.mois < moisCourant)))
+          .sort((a, b) => b.annee - a.annee || b.mois - a.mois);
         this.facturesValideesAtelecharger = (factures || [])
-          .filter(f => ['VALIDEE_SR', 'ENVOYEE_NC', 'VALIDEE_NC', 'PAYEE'].includes(f.statut)
+          .filter(f => !rappelTelechargementDejaAffiche
+            && ['VALIDEE_SR', 'ENVOYEE_NC', 'VALIDEE_NC', 'PAYEE'].includes(f.statut)
             && !dejaTelechargees.has(f.id))
           .sort((a, b) => b.annee - a.annee || b.mois - a.mois);
-        if (this.facturesValideesAtelecharger.length) this.marquerRappelAffiche();
+        if (this.facturesAEnvoyer.length) {
+          this.rappelFactureActif = 'ENVOI';
+          this.marquerRappelEnvoiAffiche();
+        } else if (this.facturesValideesAtelecharger.length) {
+          this.rappelFactureActif = 'TELECHARGEMENT';
+          this.marquerRappelAffiche();
+        }
       },
       error: () => { /* le rappel n'empêche pas l'accès à l'espace si le serveur est indisponible */ }
     });
   }
 
+  fermerRappelEnvoi(): void {
+    this.facturesAEnvoyer = [];
+    if (this.facturesValideesAtelecharger.length) {
+      this.rappelFactureActif = 'TELECHARGEMENT';
+      this.marquerRappelAffiche();
+    } else {
+      this.rappelFactureActif = null;
+    }
+  }
+
+  ouvrirFacturePourEnvoi(facture: FactureStructure): void {
+    this.facturesAEnvoyer = [];
+    this.rappelFactureActif = null;
+    void this.router.navigate(['/dashboard/espace-ps/factures', facture.id]);
+  }
+
   fermerRappel(): void {
     this.facturesValideesAtelecharger = [];
+    this.rappelFactureActif = null;
     this.marquerRappelAffiche();
   }
 
@@ -124,6 +165,10 @@ export class EspacePosteComponent implements OnInit {
 
   private marquerRappelAffiche(): void {
     try { sessionStorage.setItem(RAPPEL_FACTURE_POSTE_KEY, '1'); } catch { /* stockage indisponible */ }
+  }
+
+  private marquerRappelEnvoiAffiche(): void {
+    try { sessionStorage.setItem(RAPPEL_ENVOI_FACTURE_POSTE_KEY, '1'); } catch { /* stockage indisponible */ }
   }
 
   private facturesTelechargees(): Set<string> {

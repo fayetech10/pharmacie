@@ -61,7 +61,7 @@
                 class="transition-colors cursor-pointer group">
               <td class="py-3.5 px-4 font-bold text-slate-900 flex items-center gap-2.5">
                 <div class="w-8 h-8 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center font-bold text-xs uppercase">
-                  {{ r.controleur.prenom.charAt(0) }}{{ r.controleur.nom.charAt(0) }}
+                  {{ (r.controleur.prenom || '?').charAt(0) }}{{ (r.controleur.nom || '?').charAt(0) }}
                 </div>
                 <div>
                   <div class="group-hover:text-emerald-700 transition-colors">{{ r.controleur.prenom }} {{ r.controleur.nom }}</div>
@@ -181,16 +181,7 @@
               <td class="py-3 px-3 text-right font-bold text-emerald-700 font-mono">{{ formatMontant(f.montantTotal) }}</td>
               <td class="py-3 px-3 text-right font-semibold text-purple-900">{{ f.nombreBeneficiaires }}</td>
               <td class="py-3 px-3 text-center">
-                <span class="px-2.5 py-0.5 rounded text-[11px] font-extrabold"
-                      [ngClass]="{
-                        'bg-blue-100 text-blue-800': f.statut === 'A_TRAITER',
-                        'bg-amber-100 text-amber-800': f.statut === 'EN_COURS_SR',
-                        'bg-emerald-100 text-emerald-800': f.statut === 'VALIDEE_SR',
-                        'bg-red-100 text-red-800': f.statut === 'REJETEE_SR',
-                        'bg-blue-200 text-blue-900': f.statut === 'ENVOYEE_NC'
-                      }">
-                  {{ getStatutLibelle(f.statut) }}
-                </span>
+                <app-status-badge [statut]="f.statut"></app-status-badge>
               </td>
               <td class="py-3 px-3 text-right">
                 <mat-icon class="!text-lg !w-5 !h-5 text-slate-400 group-hover:text-emerald-700 transition-colors">chevron_right</mat-icon>
@@ -226,9 +217,7 @@
         <span class="px-2 py-0.5 rounded text-[11px] font-bold" [ngClass]="getRegimeBadgeClass(factureSelectionnee.regime)">
           {{ getRegimeLabel(factureSelectionnee.regime) }}
         </span>
-        <span [class]="getStatutBadgeClass(factureSelectionnee.statut)" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold">
-          {{ getStatutLibelle(factureSelectionnee.statut) }}
-        </span>
+        <app-status-badge [statut]="factureSelectionnee.statut"></app-status-badge>
         <!-- Bouton réassigner accessible dans la facture -->
         <button type="button" (click)="ouvrirModalReassignation(factureSelectionnee)"
                 class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition cursor-pointer">
@@ -574,7 +563,7 @@
         <h3 class="text-sm font-semibold text-slate-900 flex items-center gap-2">
           <mat-icon class="!text-base !w-4 !h-4 text-emerald-700">swap_horiz</mat-icon> Réassigner la facture
         </h3>
-        <button (click)="afficherModalReassigner = false" class="text-slate-400 hover:text-slate-600 transition cursor-pointer">
+        <button aria-label="Fermer" (click)="afficherModalReassigner = false" class="text-slate-400 hover:text-slate-600 transition cursor-pointer">
           <mat-icon class="!text-lg !w-5 !h-5">close</mat-icon>
         </button>
       </div>

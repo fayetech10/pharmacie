@@ -14,7 +14,8 @@ import { Patient, Regime, REGIME_LABELS, REGIME_OPTIONS } from '../../core/model
 
 import { PaginationComponent } from '../../shared/pagination/pagination.component';
 import { PaginerPipe } from '../../shared/pagination/paginer.pipe';
-import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
+import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
+import { telechargerFichier } from '../../core/utils/telechargement';
 
 @Component({
   selector: 'app-patients',
@@ -118,8 +119,8 @@ export class PatientsComponent implements OnInit {
     if (this.searchQuery.trim()) {
       const q = this.searchQuery.toLowerCase().trim();
       list = list.filter(p =>
-        p.nom.toLowerCase().includes(q) ||
-        p.prenom.toLowerCase().includes(q) ||
+        (p.nom || '').toLowerCase().includes(q) ||
+        (p.prenom || '').toLowerCase().includes(q) ||
         (p.numeroCni && p.numeroCni.toLowerCase().includes(q)) ||
         (p.numeroAssure && p.numeroAssure.toLowerCase().includes(q)) ||
         (p.telephone && p.telephone.includes(q))
@@ -199,12 +200,7 @@ export class PatientsComponent implements OnInit {
     }).subscribe({
       next: (blob: Blob) => {
         this.exporting = false;
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'Patients_Enregistres.xlsx';
-        a.click();
-        window.URL.revokeObjectURL(url);
+        telechargerFichier(blob, 'Patients_Enregistres.xlsx');
         this.snackBar.open('Téléchargement lancé', 'Fermer', { duration: 2500 });
       },
       error: (err: any) => {

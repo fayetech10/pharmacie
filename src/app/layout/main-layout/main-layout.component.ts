@@ -11,8 +11,8 @@ import { FactureStructure } from '../../core/models/structure.model';
 
 /** Ce que le service régional doit voir : factures reçues + décisions du niveau central. */
 const NOTIFIABLES_REGION = ['ENVOYEE', 'VALIDEE_NC', 'REJETEE_NC'];
-/** Ce que le niveau central doit voir : factures validées et transmises par les régions. */
-const NOTIFIABLES_CENTRAL = ['VALIDEE_SR'];
+/** Ce que le niveau central doit voir : factures transmises par les régions (ENVOYEE_NC). */
+const NOTIFIABLES_CENTRAL = ['ENVOYEE_NC'];
 import { FactureEventsService } from '../../core/services/facture-events.service';
 import { LoginResponse } from '../../core/models/user.model';
 import { Facture } from '../../core/models/facture.model';
@@ -210,7 +210,7 @@ export class MainLayoutComponent implements OnInit {
       return [...NOTIFIABLES_REGION, ...statutsStructure(NOTIFIABLES_REGION)];
     }
     if (this.authService.isServiceCentral()) {
-      // Transmises par les SR (VALIDEE_SR). Ses propres validations/paiements/rejets n'alertent pas.
+      // Transmises par les SR (ENVOYEE_NC). Ses propres validations/paiements/rejets n'alertent pas.
       return [...NOTIFIABLES_CENTRAL, ...statutsStructure(NOTIFIABLES_CENTRAL)];
     }
     return [];
@@ -343,8 +343,7 @@ export class MainLayoutComponent implements OnInit {
     }
     if (this.authService.isDistrict()) {
       return [
-        { label: 'Tableau de bord', tooltip: 'Tableau de bord District', icon: 'space_dashboard', link: '/dashboard/espace-district', tab: 0, group: 'Général' },
-        { label: 'Consolidation district', icon: 'stacked_bar_chart', link: '/dashboard/espace-district', tab: 0, group: 'Général' },
+        { label: 'Tableau de bord', tooltip: 'Tableau de bord & Consolidation District', icon: 'space_dashboard', link: '/dashboard/espace-district', tab: 0, group: 'Général' },
         { label: 'Structures sanitaires', icon: 'local_hospital', link: '/dashboard/espace-district', tab: 1, group: 'Contrôle & Réseau' },
         // Contrôle des factures des postes de santé : réservé au district (08/10/2026).
         { label: 'Factures postes', tooltip: 'Factures des postes de santé', icon: 'medical_services', link: '/dashboard/espace-district', tab: 2, group: 'Contrôle & Réseau' }
@@ -352,15 +351,20 @@ export class MainLayoutComponent implements OnInit {
     }
     // ADMIN : toutes les destinations avec tableau de bord en tête
     return [
+      // Regroupé comme le tableau de bord admin : réseau, référentiels, comptes et suivi.
+      // Pointages et statistiques des agents étaient autorisés à l'admin (routes) mais
+      // absents du menu, donc inaccessibles.
       { label: 'Tableau de bord', tooltip: 'Tableau de bord Admin', icon: 'space_dashboard', link: '/dashboard/espace-admin', group: 'Général' },
-      { label: 'Régions', icon: 'map', link: '/dashboard/regions', group: 'Administration' },
-      { label: 'Districts sanitaires', icon: 'account_tree', link: '/dashboard/districts', group: 'Administration' },
-      { label: 'Utilisateurs', icon: 'manage_accounts', link: '/dashboard/utilisateurs', group: 'Administration' },
-      { label: 'Médicaments', icon: 'medication', link: '/dashboard/medicaments', group: 'Administration' },
-      { label: 'Prestations', tooltip: 'Référentiel des prestations', icon: 'price_change', link: '/dashboard/referentiel', group: 'Administration' },
-      { label: 'Prestations postes', tooltip: 'Prestations par défaut des postes', icon: 'medical_services', link: '/dashboard/prestations-postes', group: 'Administration' },
-      { label: 'Pharmacies', tooltip: 'Paramétrage pharmacie', icon: 'local_pharmacy', link: '/dashboard/pharmacies', group: 'Réseau de santé' },
       { label: 'Structures sanitaires', tooltip: 'Paramétrage structures sanitaires', icon: 'local_hospital', link: '/dashboard/structures-sanitaires', group: 'Réseau de santé' },
+      { label: 'Districts sanitaires', icon: 'account_tree', link: '/dashboard/districts', group: 'Réseau de santé' },
+      { label: 'Pharmacies', tooltip: 'Paramétrage pharmacie', icon: 'local_pharmacy', link: '/dashboard/pharmacies', group: 'Réseau de santé' },
+      { label: 'Prestations', tooltip: 'Référentiel des prestations', icon: 'price_change', link: '/dashboard/referentiel', group: 'Référentiels' },
+      { label: 'Prestations postes', tooltip: 'Prestations par défaut des postes', icon: 'medical_services', link: '/dashboard/prestations-postes', group: 'Référentiels' },
+      { label: 'Médicaments', icon: 'medication', link: '/dashboard/medicaments', group: 'Référentiels' },
+      { label: 'Utilisateurs', icon: 'manage_accounts', link: '/dashboard/utilisateurs', group: 'Comptes & suivi' },
+      { label: 'Factures par région', tooltip: 'Factures et montants par région', icon: 'map', link: '/dashboard/regions', group: 'Comptes & suivi' },
+      { label: 'Pointages', tooltip: 'Pointages des agents BCSU', icon: 'fingerprint', link: '/dashboard/pointages', group: 'Comptes & suivi' },
+      { label: 'Statistiques agents', tooltip: 'Activité des agents BCSU', icon: 'insights', link: '/dashboard/statistiques-agents', group: 'Comptes & suivi' },
       { label: 'Patients', icon: 'group', link: '/dashboard/patients', group: 'Dossiers patients' },
       { label: 'Feuilles de soins', icon: 'description', link: '/dashboard/feuilles-soins', group: 'Dossiers patients' }
     ];
@@ -566,6 +570,10 @@ export class MainLayoutComponent implements OnInit {
       case 'SERVICE_CENTRAL': return 'Service Central';
       case 'ADMIN': return 'Administrateur';
       case 'BCSU': return 'Agent BCSU';
+      case 'CONTROLEUR': return 'Contrôleur Régional';
+      case 'DISTRICT': return 'District Sanitaire';
+      case 'POSTE_SANTE': return 'Poste de Santé';
+      case 'CENTRE_SANTE': return 'Centre de Santé';
       case 'STRUCTURE_SANITAIRE': return 'Structure Sanitaire';
       default: return role;
     }

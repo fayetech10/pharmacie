@@ -111,12 +111,13 @@ export class StatsComponent implements OnInit, OnChanges {
     BROUILLON:  { label: 'Non envoyée', color: '#667085' }, // neutre : pas encore dans le circuit
     ENVOYEE:    { label: 'Envoyée',     color: '#B45309' }, // ambre : en attente d'action
     VALIDEE_SR: { label: 'Validée SR',  color: '#10B981' }, // vert clair  ─┐ rampe ordinale
+    ENVOYEE_NC: { label: 'Envoyée au NC', color: '#059669' }, // vert moyen  │
     VALIDEE_NC: { label: 'Validée NC',  color: '#047857' }, // vert foncé  ─┘
     PAYEE:      { label: 'Payée',       color: '#1D4ED8' }, // bleu : soldé
     REJETEE_SR: { label: 'Rejetée SR',  color: '#EF4444' }, // rouge clair ─┐ rampe ordinale
     REJETEE_NC: { label: 'Rejetée NC',  color: '#B91C1C' }  // rouge foncé ─┘
   };
-  private readonly statusOrder = ['ENVOYEE', 'VALIDEE_SR', 'VALIDEE_NC', 'PAYEE', 'REJETEE_SR', 'REJETEE_NC', 'BROUILLON'];
+  private readonly statusOrder = ['ENVOYEE', 'VALIDEE_SR', 'ENVOYEE_NC', 'VALIDEE_NC', 'PAYEE', 'REJETEE_SR', 'REJETEE_NC', 'BROUILLON'];
 
   // ----- Chart.js : doughnut statuts -----
   public pieChartOptions: ChartOptions<'doughnut'> = {
@@ -340,8 +341,8 @@ export class StatsComponent implements OnInit, OnChanges {
 
   private buildFunnel(parStatut: Record<string, number>) {
     const n = (k: string) => parStatut[k] || 0;
-    const soumises = n('ENVOYEE') + n('VALIDEE_SR') + n('REJETEE_SR') + n('VALIDEE_NC') + n('REJETEE_NC') + n('PAYEE');
-    const valSR = n('VALIDEE_SR') + n('VALIDEE_NC') + n('REJETEE_NC') + n('PAYEE');
+    const soumises = n('ENVOYEE') + n('VALIDEE_SR') + n('ENVOYEE_NC') + n('REJETEE_SR') + n('VALIDEE_NC') + n('REJETEE_NC') + n('PAYEE');
+    const valSR = n('VALIDEE_SR') + n('ENVOYEE_NC') + n('VALIDEE_NC') + n('REJETEE_NC') + n('PAYEE');
     const valNC = n('VALIDEE_NC') + n('PAYEE');
     const payees = n('PAYEE');
 

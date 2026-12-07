@@ -69,8 +69,8 @@
 
       <div class="flex items-center gap-2">
         <span class="text-xs font-semibold text-slate-500">Année :</span>
-        <select [(ngModel)]="annee" (change)="initialiserPharmacies()" class="text-xs font-bold bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 cursor-pointer">
-          <option *ngFor="let a of anneesDispo" [value]="a">{{ a }}</option>
+        <select [(ngModel)]="annee" (ngModelChange)="initialiserPharmacies()" class="text-xs font-bold bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 cursor-pointer">
+          <option *ngFor="let a of anneesDispo" [ngValue]="a">{{ a }}</option>
         </select>
       </div>
     </div>
@@ -563,7 +563,7 @@
             <p class="text-[11px] text-slate-500 font-mono">Matricule : {{ patientSelectionnePourDossier?.matricule }}</p>
           </div>
         </div>
-        <button (click)="fermerModalDossier()" class="text-slate-400 hover:text-slate-600 p-1 rounded-md transition cursor-pointer">
+        <button aria-label="Fermer" (click)="fermerModalDossier()" class="text-slate-400 hover:text-slate-600 p-1 rounded-md transition cursor-pointer">
           <mat-icon class="!text-lg !w-5 !h-5">close</mat-icon>
         </button>
       </div>
@@ -671,7 +671,7 @@
         <h3 class="text-sm font-semibold text-slate-900 flex items-center gap-2">
           <mat-icon class="!text-base !w-4 !h-4 text-emerald-700">edit</mat-icon> Modifier le médicament délivré
         </h3>
-        <button (click)="afficherModalModifMedicament = false" class="text-slate-400 hover:text-slate-600 transition cursor-pointer">
+        <button aria-label="Fermer" (click)="afficherModalModifMedicament = false" class="text-slate-400 hover:text-slate-600 transition cursor-pointer">
           <mat-icon class="!text-lg !w-5 !h-5">close</mat-icon>
         </button>
       </div>
@@ -739,7 +739,7 @@
         <h3 class="text-sm font-semibold text-slate-900 flex items-center gap-2">
           <mat-icon class="!text-base !w-4 !h-4 text-rose-600">warning</mat-icon> Supprimer la ligne médicament
         </h3>
-        <button (click)="afficherModalSupprMedicament = false" class="text-slate-400 hover:text-slate-600 transition cursor-pointer">
+        <button aria-label="Fermer" (click)="afficherModalSupprMedicament = false" class="text-slate-400 hover:text-slate-600 transition cursor-pointer">
           <mat-icon class="!text-lg !w-5 !h-5">close</mat-icon>
         </button>
       </div>
@@ -775,7 +775,7 @@
         <h3 class="text-sm font-semibold text-slate-900 flex items-center gap-2">
           <mat-icon class="!text-base !w-4 !h-4 text-rose-600">delete_forever</mat-icon> Supprimer définitivement la facture officine
         </h3>
-        <button (click)="afficherModalSupprFacture = false" class="text-slate-400 hover:text-slate-600 transition cursor-pointer">
+        <button aria-label="Fermer" (click)="afficherModalSupprFacture = false" class="text-slate-400 hover:text-slate-600 transition cursor-pointer">
           <mat-icon class="!text-lg !w-5 !h-5">close</mat-icon>
         </button>
       </div>
@@ -816,7 +816,7 @@
             <p class="text-[11px] text-rose-600">Niveau : {{ typeRejetActuel === 'FACTURE' ? 'Facture entière' : typeRejetActuel === 'PATIENT' ? 'Ligne patient' : 'Ligne médicament' }}</p>
           </div>
         </div>
-        <button (click)="afficherModalRejet = false" class="text-slate-400 hover:text-slate-600 transition cursor-pointer">
+        <button aria-label="Fermer" (click)="afficherModalRejet = false" class="text-slate-400 hover:text-slate-600 transition cursor-pointer">
           <mat-icon class="!text-lg !w-5 !h-5">close</mat-icon>
         </button>
       </div>

@@ -1,4 +1,6 @@
 import { Component, OnInit } from '@angular/core';
+import { StatusBadgeComponent } from '../../../shared/status-badge/status-badge.component';
+import { apparenceStatut } from '../../../core/models/statuts';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
@@ -28,7 +30,7 @@ export interface ControleurSuiviRow {
 @Component({
   selector: 'app-suivi-traitement',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, MatTooltipModule, MatSnackBarModule],
+  imports: [StatusBadgeComponent, CommonModule, FormsModule, MatIconModule, MatTooltipModule, MatSnackBarModule],
   templateUrl: './suivi-traitement.component.html'
 })
 export class SuiviTraitementComponent implements OnInit {
@@ -168,12 +170,12 @@ export class SuiviTraitementComponent implements OnInit {
     if (!this.searchPatient) return this.patientsDeLaFacture;
     const q = this.searchPatient.toLowerCase().trim();
     return this.patientsDeLaFacture.filter(p =>
-      p.nom.toLowerCase().includes(q) ||
-      p.prenom.toLowerCase().includes(q) ||
-      p.matricule.toLowerCase().includes(q) ||
+      (p.nom || '').toLowerCase().includes(q) ||
+      (p.prenom || '').toLowerCase().includes(q) ||
+      (p.matricule || '').toLowerCase().includes(q) ||
       (p.cni && p.cni.toLowerCase().includes(q)) ||
       (p.datePriseEnCharge && p.datePriseEnCharge.includes(q)) ||
-      p.prestations.some(pr => pr.designation.toLowerCase().includes(q) || pr.codeActe.toLowerCase().includes(q))
+      p.prestations.some(pr => (pr.designation || '').toLowerCase().includes(q) || pr.codeActe.toLowerCase().includes(q))
     );
   }
 
@@ -307,28 +309,10 @@ export class SuiviTraitementComponent implements OnInit {
   }
 
   getStatutLibelle(statut: string): string {
-    switch (statut) {
-      case 'A_TRAITER': return 'À traiter';
-      case 'EN_COURS_SR': return 'En cours SR';
-      case 'VALIDEE_SR': return 'Validée SR';
-      case 'REJETEE_SR': return 'Rejetée SR';
-      case 'ENVOYEE_NC': return 'Envoyée au NC';
-      case 'VALIDEE_NC': return 'Validée NC';
-      case 'PAYEE': return 'Payée';
-      default: return statut;
-    }
+    // Source unique des statuts (core/models/statuts.ts).
+    return apparenceStatut(statut).libelle;
   }
 
-  getStatutBadgeClass(statut: string): string {
-    switch (statut) {
-      case 'A_TRAITER': return 'bg-blue-50 text-blue-700 border border-blue-200';
-      case 'EN_COURS_SR': return 'bg-amber-50 text-amber-700 border border-amber-200';
-      case 'VALIDEE_SR': return 'bg-emerald-50 text-emerald-700 border border-emerald-200';
-      case 'REJETEE_SR': return 'bg-rose-50 text-rose-700 border border-rose-200';
-      case 'ENVOYEE_NC': return 'bg-indigo-50 text-indigo-700 border border-indigo-200';
-      default: return 'bg-slate-50 text-slate-600 border border-slate-200';
-    }
-  }
 
   formatMontant(m: number): string {
     return (m || 0).toLocaleString('fr-FR') + ' F CFA';
