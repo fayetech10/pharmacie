@@ -1,5 +1,11 @@
 <div class="space-y-5">
 
+  <div *ngIf="loading" class="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500" role="status" aria-live="polite">
+    <mat-icon class="mr-2 align-middle animate-spin">sync</mat-icon> Chargement des données du serveur…
+  </div>
+
+  <ng-container *ngIf="!loading">
+
   <!-- ================= NIVEAU 1 : LISTE DES STRUCTURES ================= -->
   <div *ngIf="niveauEntonnoir === 1" class="space-y-4">
     <div class="bg-white rounded-xl shadow-sm border border-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
@@ -854,6 +860,7 @@
       </div>
     </div>
   </div>
+  </ng-container>
 
   <!-- ================= MODAL SUPPRIMER PRESTATION ================= -->
   <div *ngIf="afficherModalSupprPrestation" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40">

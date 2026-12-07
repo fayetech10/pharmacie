@@ -1,9 +1,13 @@
 <div class="space-y-6">
 
+  <div *ngIf="loading" class="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500" role="status" aria-live="polite">
+    <mat-icon class="mr-2 align-middle animate-spin">sync</mat-icon> Chargement des données du serveur…
+  </div>
+
   <!-- ========================================================================= -->
   <!-- 1. VUE LISTE : CONTRÔLEURS & LEURS FACTURES ASSIGNÉES                     -->
   <!-- ========================================================================= -->
-  <ng-container *ngIf="vueMode === 'LISTE'">
+  <ng-container *ngIf="vueMode === 'LISTE' && !loading">
 
     <!-- ================= BANDEAU D'EN-TÊTE ================= -->
     <div class="bg-white rounded-xl shadow-sm border border-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-4">

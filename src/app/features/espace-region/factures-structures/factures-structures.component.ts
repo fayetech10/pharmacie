@@ -187,6 +187,7 @@ export class FacturesStructuresComponent implements OnInit {
   motifRejetInput = '';
 
   loading = false;
+  private requeteChargementDonnees = 0;
   telechargementEnCours = false;
 
   readonly MOIS_NOMS = [
@@ -214,6 +215,7 @@ export class FacturesStructuresComponent implements OnInit {
   // ===================== NIVEAU 1 : LES 4 HÔPITAUX ET 9 DISTRICTS =====================
 
   initialiserStructures(): void {
+    const requete = ++this.requeteChargementDonnees;
     this.loading = true;
     const regionId = this.auth.getCurrentUser()?.regionId;
     forkJoin({
@@ -288,10 +290,12 @@ export class FacturesStructuresComponent implements OnInit {
       })
     ).subscribe({
       next: list => {
+        if (requete !== this.requeteChargementDonnees) return;
         this.structures = list;
         this.loading = false;
       },
       error: () => {
+        if (requete !== this.requeteChargementDonnees) return;
         this.structures = [];
         this.loading = false;
         this.snackBar.open('Impossible de charger les structures et leurs factures.', 'Fermer', { duration: 5000 });
@@ -374,6 +378,7 @@ export class FacturesStructuresComponent implements OnInit {
   // ===================== NIVEAU 1.5 : POSTES POLARISÉS DU DISTRICT =====================
 
   chargerPostesDuDistrict(districtId: string): void {
+    const requete = ++this.requeteChargementDonnees;
     this.loading = true;
     this.postesDuDistrict = [];
     this.facturesDuDistrict = [];
@@ -382,6 +387,7 @@ export class FacturesStructuresComponent implements OnInit {
       postes: this.srService.getPostesPolarises(districtId, this.annee, this.moisFiltre || undefined),
       factures: this.srService.getToutesFacturesResumes(false, false, true)
     }).subscribe(({ postes, factures }) => {
+      if (requete !== this.requeteChargementDonnees) return;
       const idsPostes = new Set(postes.map(poste => poste.id));
       this.facturesDuDistrict = factures.filter(f =>
         f.typeEtablissement === 'STRUCTURE' &&
@@ -392,6 +398,7 @@ export class FacturesStructuresComponent implements OnInit {
       this.recalculerPostesFiltres();
       this.loading = false;
     }, () => {
+      if (requete !== this.requeteChargementDonnees) return;
       this.postesDuDistrict = [];
       this.facturesDuDistrict = [];
       this.recalculerPostesFiltres();

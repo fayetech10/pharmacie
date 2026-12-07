@@ -53,6 +53,7 @@ export class SuiviTraitementComponent implements OnInit {
   nouveauControleurId = '';
 
   loading = false;
+  private requeteDonnees = 0;
   readonly Math = Math;
 
   constructor(
@@ -69,11 +70,16 @@ export class SuiviTraitementComponent implements OnInit {
   }
 
   chargerDonnees(): void {
+    const requete = ++this.requeteDonnees;
     this.loading = true;
     combineLatest([
       this.srService.getToutesFacturesResumes(),
-      this.srService.controleursObservable
-    ]).subscribe(([all, controleurs]) => {
+      this.srService.controleursObservable,
+      this.srService.controleursCharges$
+    ]).subscribe({
+      next: ([all, controleurs, controleursCharges]) => {
+      if (requete !== this.requeteDonnees) return;
+      if (!controleursCharges) return;
 
       this.controleursRows = controleurs.map(c => {
         const fSiennes = all.filter(f => f.controleurId === c.id);
@@ -105,6 +111,13 @@ export class SuiviTraitementComponent implements OnInit {
       }
 
       this.loading = false;
+      },
+      error: () => {
+        if (requete !== this.requeteDonnees) return;
+        this.controleursRows = [];
+        this.loading = false;
+        this.snackBar.open('Impossible de charger les factures et les contrôleurs.', 'Fermer', { duration: 5000 });
+      }
     });
   }
 

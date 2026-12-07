@@ -240,6 +240,11 @@ export class FacturePosteDetailComponent implements OnInit {
     return !estForfaitaire(this.facture?.regime);
   }
 
+  /** Le PDF nominatif est disponible après validation par le contrôleur. */
+  get factureValidee(): boolean {
+    return !!this.facture && ['VALIDEE_SR', 'ENVOYEE_NC', 'VALIDEE_NC', 'PAYEE'].includes(this.facture.statut);
+  }
+
   enfantsPdf() {
     const f = this.facture!;
     this.action = 'enfantsPdf';

@@ -218,6 +218,8 @@ export class SrGestionService {
 
   private controleurs$ = new BehaviorSubject<ControleurSR[]>([]);
   public controleursObservable = this.controleurs$.asObservable();
+  /** Vrai après le premier chargement serveur, y compris si aucun contrôleur n'existe. */
+  public controleursCharges$ = new BehaviorSubject(false);
 
   constructor(
     private api: ApiService,
@@ -256,6 +258,7 @@ export class SrGestionService {
         dateCreation: (u as any).createdAt ? String((u as any).createdAt).substring(0, 10) : ''
       }));
       this.controleurs$.next(mapped);
+      this.controleursCharges$.next(true);
     });
   }
 

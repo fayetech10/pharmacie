@@ -60,6 +60,8 @@ export class MesFacturesPosteComponent implements OnInit {
   /** Pas de réseau : liste relue de l'appareil (dernière connexion), actions indisponibles. */
   donneesHorsLigne = false;
   private readonly destroyRef = inject(DestroyRef);
+  /** Ignore les réponses d'un chargement précédent (ex. changement rapide d'année). */
+  private requeteFactures = 0;
 
   constructor(
     private structureService: StructureService,
@@ -116,9 +118,11 @@ export class MesFacturesPosteComponent implements OnInit {
   }
 
   charger() {
+    const requete = ++this.requeteFactures;
     this.chargement = true;
     this.structureService.getFactures({ annee: this.annee }).subscribe({
       next: factures => {
+        if (requete !== this.requeteFactures) return;
         this.facturesAnnee = factures || [];
         this.donneesHorsLigne = false;
         this.horsLigne.memoriserFactures(this.annee, this.facturesAnnee);
@@ -126,9 +130,11 @@ export class MesFacturesPosteComponent implements OnInit {
         this.chargement = false;
       },
       error: err => {
+        if (requete !== this.requeteFactures) return;
         if (estErreurReseau(err?.status)) {
           // Hors ligne : les factures telles qu'à la dernière connexion.
           void this.horsLigne.facturesMemorisees(this.annee).then(factures => {
+            if (requete !== this.requeteFactures) return;
             this.facturesAnnee = factures || [];
             this.donneesHorsLigne = true;
             this.construire();

@@ -42,6 +42,8 @@ export class AuthService {
   private readonly IDENTIFIANT_KEY = 'csu_identifiant';
   /** Horodatage (ms) de la dernière activité utilisateur pour l'expiration du cache/session. */
   private readonly ACTIVITY_KEY = 'csu_derniere_activite';
+  /** Rappel de téléchargement des factures : une fois par connexion, pour les postes. */
+  private readonly RAPPEL_FACTURE_POSTE_KEY = 'csu_rappel_facture_poste_affiche';
   /** Durée maximale d'inactivité (30 min) avant purge du cache et redirection vers la connexion. */
   private readonly DUREE_INACTIVITE_MS = 30 * 60 * 1000;
   private readonly INTERVALLE_ECRITURE_ACTIVITE_MS = 30_000;
@@ -80,6 +82,7 @@ export class AuthService {
     return this.api.post<LoginResponse>('/auth/login', request).pipe(
       tap(res => {
         this.store.setItem(this.USER_KEY, JSON.stringify(res));
+        try { sessionStorage.removeItem(this.RAPPEL_FACTURE_POSTE_KEY); } catch { /* stockage indisponible */ }
         this.store.removeItem(this.HORS_LIGNE_KEY);
         this.store.setItem(this.IDENTIFIANT_KEY, request.email || '');
         this.reconnexionRequise$.next(false);
@@ -106,6 +109,7 @@ export class AuthService {
     const session = await ouvrirCompte(identifiant, motDePasse);
     this.zone.run(() => {
       this.store.setItem(this.USER_KEY, JSON.stringify(session));
+      try { sessionStorage.removeItem(this.RAPPEL_FACTURE_POSTE_KEY); } catch { /* stockage indisponible */ }
       this.store.setItem(this.HORS_LIGNE_KEY, '1');
       this.store.setItem(this.IDENTIFIANT_KEY, identifiant);
       this.reconnexionRequise$.next(false);

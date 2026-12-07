@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { filter, take } from 'rxjs/operators';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -106,6 +107,7 @@ export class ParametrageSrComponent implements OnInit {
   };
 
   loading = false;
+  chargementDonnees = false;
   importStructuresEnCours = false;
   modeleStructuresEnCours = false;
   exportIdentifiantsEnCours = false;
@@ -190,38 +192,66 @@ export class ParametrageSrComponent implements OnInit {
   }
 
   chargerTousLesParametres(): void {
-    this.loading = true;
+    this.chargementDonnees = true;
+    let requetesRestantes = 5;
+    const terminerChargement = () => {
+      requetesRestantes -= 1;
+      if (requetesRestantes === 0) this.chargementDonnees = false;
+    };
 
     // 1. Contrôleurs
     this.controleurs = this.srService.getControleurs();
+    this.srService.controleursCharges$.pipe(
+      filter(charges => charges),
+      take(1),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(() => {
+      this.controleurs = this.srService.getControleurs();
+      terminerChargement();
+    });
 
     // 2. Districts
     this.districtService.getDistricts().subscribe({
       next: (data) => {
         this.districts = data || [];
+        terminerChargement();
       },
-      error: () => { this.districts = []; this.snackBar.open('Impossible de charger les districts depuis le backend.', 'Fermer', { duration: 4000 }); }
+      error: () => {
+        this.districts = [];
+        terminerChargement();
+        this.snackBar.open('Impossible de charger les districts depuis le backend.', 'Fermer', { duration: 4000 });
+      }
     });
 
     // 3. Structures
     this.structureService.getStructures().subscribe({
-      next: (data) => this.structures = data || [],
-      error: () => { this.structures = []; this.snackBar.open('Impossible de charger les structures depuis le backend.', 'Fermer', { duration: 4000 }); }
+      next: (data) => { this.structures = data || []; terminerChargement(); },
+      error: () => {
+        this.structures = [];
+        terminerChargement();
+        this.snackBar.open('Impossible de charger les structures depuis le backend.', 'Fermer', { duration: 4000 });
+      }
     });
 
     // 4. Pharmacies
     this.pharmacieService.getAll().subscribe({
-      next: (data) => this.pharmacies = data || [],
-      error: () => { this.pharmacies = []; this.snackBar.open('Impossible de charger les pharmacies depuis le backend.', 'Fermer', { duration: 4000 }); }
+      next: (data) => { this.pharmacies = data || []; terminerChargement(); },
+      error: () => {
+        this.pharmacies = [];
+        terminerChargement();
+        this.snackBar.open('Impossible de charger les pharmacies depuis le backend.', 'Fermer', { duration: 4000 });
+      }
     });
 
     // 5. Agents BCSU
     this.userService.getBcsu().subscribe({
-      next: (data) => this.agentsBcsu = data || [],
-      error: () => { this.agentsBcsu = []; this.snackBar.open('Impossible de charger les agents BCSU depuis le backend.', 'Fermer', { duration: 4000 }); }
+      next: (data) => { this.agentsBcsu = data || []; terminerChargement(); },
+      error: () => {
+        this.agentsBcsu = [];
+        terminerChargement();
+        this.snackBar.open('Impossible de charger les agents BCSU depuis le backend.', 'Fermer', { duration: 4000 });
+      }
     });
-
-    this.loading = false;
   }
 
   // ===================== CONTRÔLEURS =====================

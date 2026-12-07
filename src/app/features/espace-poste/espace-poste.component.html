@@ -55,3 +55,41 @@
     <app-parametres-structure></app-parametres-structure>
   </div>
 </div>
+
+<!-- Rappel prioritaire après connexion : la liste nominative est disponible uniquement
+     après validation de la facture par le contrôleur. -->
+<div *ngIf="facturesValideesAtelecharger.length"
+     class="fixed inset-0 z-[1000] flex items-center justify-center overflow-y-auto bg-slate-950/80 px-4 py-6 backdrop-blur-sm"
+     role="dialog" aria-modal="true" aria-labelledby="rappel-facture-titre">
+  <section class="w-full max-w-xl rounded-2xl bg-white p-6 shadow-2xl sm:p-8">
+    <div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
+      <mat-icon class="!h-9 !w-9 !text-4xl">task_alt</mat-icon>
+    </div>
+    <h2 id="rappel-facture-titre" class="m-0 text-center text-2xl font-bold text-slate-900">
+      Une facture validée est prête
+    </h2>
+    <p class="mx-auto mt-3 max-w-lg text-center text-sm leading-6 text-slate-600">
+      Ces factures ont été validées par le contrôleur. Téléchargez leur PDF nominatif directement ici.
+    </p>
+
+    <div class="mt-6 max-h-[45vh] space-y-3 overflow-y-auto">
+      <article *ngFor="let facture of facturesValideesAtelecharger"
+               class="flex flex-col gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div class="min-w-0">
+          <div class="font-semibold text-slate-900">{{ libelleRegime(facture.regime) }}</div>
+          <div class="mt-0.5 text-sm text-slate-600">{{ moisNoms[facture.mois] }} {{ facture.annee }}</div>
+        </div>
+        <button type="button" (click)="telechargerFactureValidee(facture)" [disabled]="!!telechargementFactureId"
+                class="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800 disabled:cursor-wait disabled:opacity-60">
+          <mat-icon>{{ telechargementFactureId === facture.id ? 'hourglass_top' : 'picture_as_pdf' }}</mat-icon>
+          {{ telechargementFactureId === facture.id ? 'Téléchargement…' : 'Télécharger la liste nominative' }}
+        </button>
+      </article>
+    </div>
+
+    <button type="button" (click)="fermerRappel()"
+            class="mt-5 w-full rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+      Plus tard
+    </button>
+  </section>
+</div>

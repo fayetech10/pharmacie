@@ -106,7 +106,7 @@
         <!-- Bande d'actions simple (texte), sur la même ligne que « Patients ». Pas de « Modifier »
              ici : on modifie un patient depuis son écran de détail (clic sur la ligne). -->
         <div class="flex flex-wrap items-center gap-2 ml-auto print:hidden" *ngIf="!ajout">
-          <button type="button" class="btn btn-outline btn-sm" *ngIf="estEnfants" (click)="listeNominative()"
+          <button type="button" class="btn btn-outline btn-sm" *ngIf="estEnfants && factureValidee" (click)="listeNominative()"
                   [disabled]="action === 'pdf' || action === 'enfantsPdf'">
             Liste nominative
           </button>

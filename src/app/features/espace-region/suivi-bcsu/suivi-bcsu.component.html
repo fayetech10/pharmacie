@@ -34,6 +34,11 @@
     </div>
   </div>
 
+  <div *ngIf="loading" class="rounded-lg border border-slate-200 bg-white p-8 text-center text-sm text-slate-500" role="status" aria-live="polite">
+    <mat-icon class="mr-2 align-middle animate-spin">sync</mat-icon> Chargement des données du serveur…
+  </div>
+
+  <ng-container *ngIf="!loading">
   <!-- ================= TUILES DE SYNTHÈSE BCSU ================= -->
   <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
     <div class="bg-white rounded-lg border border-slate-200/80 p-4">
@@ -157,5 +162,6 @@
       </div>
     </div>
   </div>
+  </ng-container>
 
 </div>

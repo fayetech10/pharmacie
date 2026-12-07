@@ -43,6 +43,7 @@ export class SuiviBcsuComponent implements OnInit {
 
   bcsuRows: SuiviBcsuRow[] = [];
   loading = false;
+  private requeteSuivi = 0;
 
   totalFacture = 0;
   totalPaye = 0;
@@ -60,6 +61,7 @@ export class SuiviBcsuComponent implements OnInit {
   }
 
   chargerDonnees(): void {
+    const requete = ++this.requeteSuivi;
     this.loading = true;
     this.srService.getSuiviBcsu({
       annee: this.annee,
@@ -67,6 +69,7 @@ export class SuiviBcsuComponent implements OnInit {
       mois: this.mois ?? undefined
     }).subscribe({
       next: (res) => {
+        if (requete !== this.requeteSuivi) return;
         this.bcsuRows = res;
         this.totalFacture = res.reduce((s, b) => s + b.montantFacture, 0);
         this.totalPaye = res.reduce((s, b) => s + b.montantPaye, 0);
@@ -75,6 +78,7 @@ export class SuiviBcsuComponent implements OnInit {
         this.loading = false;
       },
       error: () => {
+        if (requete !== this.requeteSuivi) return;
         this.loading = false;
       }
     });

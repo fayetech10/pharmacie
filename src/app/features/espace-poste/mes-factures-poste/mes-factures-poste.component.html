@@ -100,8 +100,8 @@
   </div>
 
   <div *ngIf="chargement" class="card">
-    <div class="section-body flex items-center justify-center gap-3 py-10">
-      <mat-spinner diameter="26"></mat-spinner><span class="text-text-secondary">Chargement…</span>
+    <div class="section-body flex items-center justify-center gap-3 py-10" role="status" aria-live="polite">
+      <mat-spinner diameter="26"></mat-spinner><span class="text-text-secondary">Chargement des factures…</span>
     </div>
   </div>
 
@@ -127,6 +127,7 @@
             <td>
               <span class="font-semibold">{{ l.libelle }}</span>
               <ng-container *ngIf="l.facture as f">
+                <app-status-badge class="ml-1" [statut]="f.statut"></app-status-badge>
                 <app-status-badge *ngIf="f.etape" class="ml-1" famille="etape" [statut]="f.etape"></app-status-badge>
                 <span *ngIf="aCompleter(f)" class="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11.5px] font-bold bg-amber-50 text-amber-800">
                   {{ aCompleter(f) }} à compléter
@@ -163,6 +164,7 @@
         <div class="m-card-top">
           <span class="m-title">{{ l.libelle }}</span>
           <ng-container *ngIf="l.facture as f">
+            <app-status-badge [statut]="f.statut"></app-status-badge>
             <ng-container *ngTemplateOutlet="boutonActions; context: { $implicit: f }"></ng-container>
           </ng-container>
           <span *ngIf="!l.facture" class="text-[12.5px] italic text-text-muted">Aucune facture</span>

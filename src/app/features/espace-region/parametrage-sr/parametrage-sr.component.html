@@ -63,6 +63,11 @@
     </nav>
   </div>
 
+  <div *ngIf="chargementDonnees" class="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500" role="status" aria-live="polite">
+    <mat-icon class="mr-2 align-middle animate-spin">sync</mat-icon> Chargement des données du serveur…
+  </div>
+
+  <ng-container *ngIf="!chargementDonnees">
   <!-- ================= SOUS-ONGLET 1 : STRUCTURES SANITAIRES ================= -->
   <div *ngIf="activeSubTab === 0" class="space-y-4">
     <div class="flex flex-wrap items-center justify-between gap-3">
@@ -392,6 +397,7 @@
       </table>
     </div>
   </div>
+  </ng-container>
 
   <!-- Modal Création Contrôleur -->
   <div *ngIf="afficherModalControleur" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40">

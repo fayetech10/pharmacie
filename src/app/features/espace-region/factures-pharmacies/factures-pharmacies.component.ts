@@ -118,6 +118,7 @@ export class FacturesPharmaciesComponent implements OnInit {
 
   loading = false;
   telechargementEnCours = false;
+  private requeteInitialisation = 0;
 
   readonly MOIS_NOMS = [
     '', 'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin',
@@ -137,8 +138,11 @@ export class FacturesPharmaciesComponent implements OnInit {
   }
 
   initialiserPharmacies(): void {
+    const requete = ++this.requeteInitialisation;
     this.loading = true;
-    this.srService.getToutesFacturesResumes().subscribe(all => {
+    this.srService.getToutesFacturesResumes().subscribe({
+      next: all => {
+      if (requete !== this.requeteInitialisation) return;
       const phMap = new Map<string, PharmacieEntonnoir>();
 
       all.filter(f => f.typeEtablissement === 'PHARMACIE' && f.annee === this.annee).forEach(f => {
@@ -161,6 +165,13 @@ export class FacturesPharmaciesComponent implements OnInit {
 
       this.pharmacies = Array.from(phMap.values());
       this.loading = false;
+      },
+      error: () => {
+        if (requete !== this.requeteInitialisation) return;
+        this.pharmacies = [];
+        this.loading = false;
+        this.snackBar.open('Impossible de charger les factures du serveur.', 'Fermer', { duration: 5000 });
+      }
     });
   }
 
