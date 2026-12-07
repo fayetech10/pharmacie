@@ -885,8 +885,9 @@ export class SrGestionService {
   }
 
   /**
-   * Résumés des factures brouillon des postes de la région courante, enrichis
-   * avec le nom du poste et son district pour le tableau de bord régional.
+   * Résumés des factures brouillon des mois précédents des postes de la région courante,
+   * enrichis avec le nom du poste et son district pour le tableau de bord régional.
+   * Le mois en cours est exclu : un poste ne peut pas encore transmettre sa facture avant le mois suivant.
    */
   getFacturesPostesNonEnvoyees(annee: number): Observable<FactureAssigneeResume[]> {
     return forkJoin({
@@ -896,12 +897,20 @@ export class SrGestionService {
     }).pipe(map(({ saisies, structures, districts }) => {
       const structureMap = new Map<string, StructureSanitaire>(structures.map(structure => [structure.id, structure]));
       const districtMap = new Map<string, District>(districts.map(district => [district.id, district]));
+      const maintenant = new Date();
+      const anneeCourante = maintenant.getFullYear();
+      const moisCourant = maintenant.getMonth() + 1;
 
       return (saisies || [])
-        .filter(saisie => saisie.statut === 'BROUILLON')
+        .filter(saisie => {
+          if (saisie.statut !== 'BROUILLON') return false;
+          const anneeSaisie = Number(saisie.annee);
+          const moisSaisie = Number(saisie.mois);
+          return anneeSaisie < anneeCourante || (anneeSaisie === anneeCourante && moisSaisie < moisCourant);
+        })
         .flatMap(saisie => {
           const structure = structureMap.get(saisie.structureSanitaireId);
-          if (!structure || structure.typeStructure?.toUpperCase() !== 'PS') return [];
+          if (!structure || typeEffectifStructure(structure) !== 'PS') return [];
           const district = structure.districtId ? districtMap.get(structure.districtId) : undefined;
 
           return [{

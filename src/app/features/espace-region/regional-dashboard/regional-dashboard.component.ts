@@ -428,7 +428,7 @@ export class RegionalDashboardComponent implements OnInit {
         nombre: this.nbFacturesRejetees, action: () => this.naviguerVersStatut('REJETEE')
       }, 'rose', 'ring-rose-200'),
       tache({
-        cle: 'postes', libelle: 'Postes non envoyées', aide: 'Brouillons des postes, par district', icone: 'location_city',
+        cle: 'postes', libelle: 'Postes non envoyées', aide: 'Brouillons des mois précédents, par district', icone: 'location_city',
         nombre: this.nombreFacturesPosteNonEnvoyees, action: () => this.ouvrirModalFacturesPosteNonEnvoyees()
       }, 'indigo', 'ring-indigo-200')
     ];

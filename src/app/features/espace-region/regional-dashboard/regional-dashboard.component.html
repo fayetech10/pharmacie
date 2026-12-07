@@ -598,7 +598,7 @@
             Factures de postes non envoyées
           </h2>
           <p class="!mb-0 mt-1 text-[13px] text-text-secondary">
-            {{ totalFacturesPosteNonEnvoyeesModal }} facture(s) en brouillon pour {{ annee }}, réparties par district.
+            {{ totalFacturesPosteNonEnvoyeesModal }} facture(s) en brouillon des mois précédents pour {{ annee }}, réparties par district.
           </p>
         </div>
         <button type="button" (click)="fermerModalFacturesPosteNonEnvoyees()" aria-label="Fermer"
@@ -626,7 +626,7 @@
              class="flex min-h-48 flex-col items-center justify-center rounded-xl border border-border-light bg-card p-8 text-center">
           <mat-icon class="!h-10 !w-10 !text-[40px] text-primary">task_alt</mat-icon>
           <h3 class="!mb-0 mt-3 text-[15px] font-semibold text-text-primary">Aucune facture de poste en attente d’envoi</h3>
-          <p class="!mb-0 mt-1 text-[13px] text-text-secondary">Tous les postes ont transmis leurs factures brouillon.</p>
+          <p class="!mb-0 mt-1 text-[13px] text-text-secondary">Tous les postes ont transmis leurs factures des mois précédents.</p>
         </div>
 
         <div *ngIf="!chargementFacturesPosteNonEnvoyees && !erreurFacturesPosteNonEnvoyees && facturesPosteNonEnvoyeesParDistrict.length > 0"
