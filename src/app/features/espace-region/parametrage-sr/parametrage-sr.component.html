@@ -492,7 +492,7 @@
           </div>
 
           <div>
-            <span class="text-[10px] text-slate-400 uppercase font-semibold block mb-0.5">Mot de passe temporaire</span>
+            <span class="text-[10px] text-slate-400 uppercase font-semibold block mb-0.5">{{ accesInfo.role === 'Pharmacien Officine' ? 'Mot de passe par défaut (à changer à la première connexion)' : 'Mot de passe temporaire' }}</span>
             <div class="font-mono text-sm font-semibold text-emerald-700 select-all">{{ accesInfo.motDePasse }}</div>
           </div>
 
@@ -729,7 +729,7 @@
             <mat-icon [ngClass]="modeleImportPharmacieChoisi ? 'text-emerald-700' : 'text-slate-400'">description</mat-icon>
             <span class="min-w-0 flex-1">
               <strong class="block text-sm text-slate-900">Modèle officiel des pharmacies</strong>
-              <span class="mt-1 block text-xs text-slate-500">Nom, adresse, téléphone, email, région et mot de passe. Le code sera généré automatiquement.</span>
+              <span class="mt-1 block text-xs text-slate-500">Nom, adresse, téléphone, email, région et mot de passe facultatif. S’il est vide, le mot de passe initial <strong class="font-mono text-slate-700">password123</strong> sera appliqué et devra être changé à la première connexion. Le code sera généré automatiquement.</span>
             </span>
             <mat-icon *ngIf="modeleImportPharmacieChoisi" class="text-emerald-700">check_circle</mat-icon>
           </button>

@@ -658,7 +658,6 @@ export class ParametrageSrComponent implements OnInit {
 
     const regionId = this.authService.getCurrentUser()?.regionId;
     if (!regionId) { this.snackBar.open('La région du compte connecté est introuvable.', 'Fermer', { duration: 4000 }); return; }
-    const mdp = 'PHARMA-' + Math.random().toString(36).substring(2, 8).toUpperCase();
     const email = this.nouvellePharmacie.email.trim();
 
     this.loading = true;
@@ -667,8 +666,7 @@ export class ParametrageSrComponent implements OnInit {
       adresse: this.nouvellePharmacie.adresse.trim(),
       telephone: this.nouvellePharmacie.telephone.trim(),
       email: email || '',
-      regionId,
-      password: mdp
+      regionId
     }).subscribe({
       next: (p) => {
         this.loading = false;
@@ -678,7 +676,7 @@ export class ParametrageSrComponent implements OnInit {
         this.afficherAcces({
           titre: `Nouvelle Pharmacie enregistrée : ${p.nom}`,
           identifiant: p.code,
-          motDePasse: (p as any).motDePasseTemporaire || '',
+          motDePasse: p.motDePasseTemporaire || '',
           email: p.email || email,
           role: 'Pharmacien Officine'
         });

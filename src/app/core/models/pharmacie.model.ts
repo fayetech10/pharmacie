@@ -8,6 +8,8 @@ export interface Pharmacie {
   regionId: string;
   responsableId?: string;
   actif: boolean;
+  /** Présent uniquement dans la réponse immédiate de création. */
+  motDePasseTemporaire?: string;
 }
 
 export interface PharmacieRequest {
