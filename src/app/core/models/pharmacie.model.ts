@@ -8,6 +8,8 @@ export interface Pharmacie {
   regionId: string;
   responsableId?: string;
   actif: boolean;
+  /** Identifiant de connexion du compte pharmacien associé (ex. THPH01). */
+  identifiantConnexion?: string;
   /** Présent uniquement dans la réponse immédiate de création. */
   motDePasseTemporaire?: string;
 }

@@ -287,9 +287,9 @@
                         [ngClass]="p.actif ? 'border-red-200 text-red-700 hover:bg-red-50' : 'border-emerald-200 text-emerald-700 hover:bg-emerald-50'">
                   {{ p.actif ? 'Désactiver' : 'Activer' }}
                 </button>
-                <button (click)="afficherAcces({ titre: p.nom, identifiant: p.code, motDePasse: '••••••••', email: p.email || '', role: 'Pharmacien' })"
-                        class="px-2 py-1 rounded text-[11px] font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
-                  Accès
+                <button type="button" (click)="reinitialiserAccesPharmacie(p)" [disabled]="loading"
+                        class="px-2 py-1 rounded text-[11px] font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition disabled:opacity-50">
+                  Accès / Réinit
                 </button>
               </div>
             </td>

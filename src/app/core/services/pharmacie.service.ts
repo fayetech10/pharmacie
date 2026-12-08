@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { ApiService } from './api.service';
 import { Observable } from 'rxjs';
 import { Pharmacie, PharmacieRequest, PharmacieImportResult } from '../models/pharmacie.model';
+import { AccesCompte } from '../models/structure.model';
 
 @Injectable({
   providedIn: 'root'
@@ -27,6 +28,11 @@ export class PharmacieService {
 
   basculerActivation(id: string, actif: boolean): Observable<Pharmacie> {
     return this.api.put<Pharmacie>(`/pharmacies/${id}/activation?actif=${actif}`, {});
+  }
+
+  /** Nouveau mot de passe temporaire pour le compte de la pharmacie (créé s'il manque). */
+  reinitialiserMotDePasse(id: string): Observable<AccesCompte> {
+    return this.api.post<AccesCompte>(`/pharmacies/${id}/reinitialiser-mot-de-passe`, {});
   }
 
   delete(id: string): Observable<void> {

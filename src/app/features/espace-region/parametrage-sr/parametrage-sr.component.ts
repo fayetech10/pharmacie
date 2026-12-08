@@ -675,7 +675,7 @@ export class ParametrageSrComponent implements OnInit {
 
         this.afficherAcces({
           titre: `Nouvelle Pharmacie enregistrée : ${p.nom}`,
-          identifiant: p.code,
+          identifiant: p.identifiantConnexion || p.code,
           motDePasse: p.motDePasseTemporaire || '',
           email: p.email || email,
           role: 'Pharmacien Officine'
@@ -687,6 +687,29 @@ export class ParametrageSrComponent implements OnInit {
       error: (err) => {
         this.loading = false;
         this.snackBar.open('Erreur création pharmacie : ' + (err?.error?.message || err.message), 'Fermer', { duration: 5000 });
+      }
+    });
+  }
+
+  reinitialiserAccesPharmacie(p: Pharmacie): void {
+    this.loading = true;
+    this.pharmacieService.reinitialiserMotDePasse(p.id).subscribe({
+      next: (acces) => {
+        this.loading = false;
+        if (acces.identifiant) {
+          p.identifiantConnexion = acces.identifiant;
+        }
+        this.afficherAcces({
+          titre: `Identifiants réinitialisés : ${p.nom}`,
+          identifiant: acces.identifiant || p.identifiantConnexion || p.code,
+          motDePasse: acces.motDePasseTemporaire,
+          email: p.email || '',
+          role: 'Pharmacien Officine'
+        });
+      },
+      error: (err) => {
+        this.loading = false;
+        this.snackBar.open('Erreur réinitialisation : ' + (err?.error?.message || err.message), 'Fermer', { duration: 5000 });
       }
     });
   }
