@@ -11,7 +11,8 @@ export interface Pharmacie {
 }
 
 export interface PharmacieRequest {
-  code: string;
+  /** Omitted at creation: the server assigns a unique pharmacy code. */
+  code?: string;
   nom: string;
   adresse: string;
   telephone: string;

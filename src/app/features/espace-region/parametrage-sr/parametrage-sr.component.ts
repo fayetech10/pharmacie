@@ -50,6 +50,7 @@ export class ParametrageSrComponent implements OnInit {
   afficherModalBcsu = false;
   afficherModalControleur = false;
   afficherModalAcces = false;
+  afficherModalImportPharmacie = false;
   afficherModalModificationStructure = false;
   structureEnModification: StructureSanitaire | null = null;
   enregistrementStructureEnCours = false;
@@ -91,8 +92,6 @@ export class ParametrageSrComponent implements OnInit {
 
   nouvellePharmacie = {
     nom: '',
-    code: '',
-    ville: '',
     adresse: '',
     telephone: '',
     email: '',
@@ -111,6 +110,11 @@ export class ParametrageSrComponent implements OnInit {
   chargementDonnees = false;
   importStructuresEnCours = false;
   modeleStructuresEnCours = false;
+  importPharmaciesEnCours = false;
+  modelePharmaciesEnCours = false;
+  modeleImportPharmacieChoisi = false;
+  fichierImportPharmacies: File | null = null;
+  resultatImportPharmacies: { importes: number; echecs: number; erreurs: string[] } | null = null;
   exportIdentifiantsEnCours = false;
   resultatImportStructures: { importes: number; echecs: number; erreurs: string[] } | null = null;
 
@@ -573,6 +577,79 @@ export class ParametrageSrComponent implements OnInit {
 
   // ===================== PHARMACIES =====================
 
+  ouvrirImportPharmacies(): void {
+    this.modeleImportPharmacieChoisi = false;
+    this.fichierImportPharmacies = null;
+    this.resultatImportPharmacies = null;
+    this.afficherModalImportPharmacie = true;
+  }
+
+  choisirModeleImportPharmacies(): void {
+    this.modeleImportPharmacieChoisi = true;
+  }
+
+  telechargerModelePharmacies(): void {
+    this.modelePharmaciesEnCours = true;
+    this.pharmacieService.downloadTemplate().subscribe({
+      next: blob => {
+        this.modelePharmaciesEnCours = false;
+        this.telechargerBlob(blob, 'modele_import_pharmacies.xlsx');
+        this.modeleImportPharmacieChoisi = true;
+      },
+      error: err => {
+        this.modelePharmaciesEnCours = false;
+        this.snackBar.open('Impossible de télécharger le modèle : ' + (err?.error?.message || err.message), 'Fermer', { duration: 5000 });
+      }
+    });
+  }
+
+  selectionnerFichierImportPharmacies(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const fichier = input.files?.[0] || null;
+    input.value = '';
+    if (!fichier) return;
+    if (!fichier.name.toLowerCase().endsWith('.xlsx')) {
+      this.fichierImportPharmacies = null;
+      this.snackBar.open('Choisissez un fichier Excel au format .xlsx.', 'Fermer', { duration: 4000 });
+      return;
+    }
+    this.fichierImportPharmacies = fichier;
+    this.resultatImportPharmacies = null;
+  }
+
+  importerPharmaciesExcel(): void {
+    if (!this.modeleImportPharmacieChoisi) {
+      this.snackBar.open('Choisissez d’abord le modèle officiel des pharmacies.', 'Fermer', { duration: 4000 });
+      return;
+    }
+    if (!this.fichierImportPharmacies) {
+      this.snackBar.open('Sélectionnez le fichier Excel à importer.', 'Fermer', { duration: 3500 });
+      return;
+    }
+
+    this.importPharmaciesEnCours = true;
+    this.pharmacieService.importPharmacies(this.fichierImportPharmacies).subscribe({
+      next: resultat => {
+        this.importPharmaciesEnCours = false;
+        this.resultatImportPharmacies = resultat;
+        this.fichierImportPharmacies = null;
+        this.chargerTousLesParametres();
+        this.snackBar.open(`${resultat.importes} pharmacie(s) importée(s), ${resultat.echecs} échec(s).`, 'Fermer', { duration: 5000 });
+      },
+      error: err => {
+        this.importPharmaciesEnCours = false;
+        this.snackBar.open('Erreur lors de l’import : ' + (err?.error?.message || err.message), 'Fermer', { duration: 6000 });
+      }
+    });
+  }
+
+  fermerModalImportPharmacies(): void {
+    if (this.importPharmaciesEnCours) return;
+    this.afficherModalImportPharmacie = false;
+    this.fichierImportPharmacies = null;
+    this.modeleImportPharmacieChoisi = false;
+  }
+
   creerPharmacie(): void {
     if (!this.nouvellePharmacie.nom.trim()) {
       this.snackBar.open('Le nom de la pharmacie est obligatoire', 'Fermer', { duration: 3000 });
@@ -582,20 +659,14 @@ export class ParametrageSrComponent implements OnInit {
     const regionId = this.authService.getCurrentUser()?.regionId;
     if (!regionId) { this.snackBar.open('La région du compte connecté est introuvable.', 'Fermer', { duration: 4000 }); return; }
     const mdp = 'PHARMA-' + Math.random().toString(36).substring(2, 8).toUpperCase();
-    const code = this.nouvellePharmacie.code.trim();
     const email = this.nouvellePharmacie.email.trim();
-    if (!code || !email || !this.nouvellePharmacie.adresse.trim()) {
-      this.snackBar.open('Le code, l’adresse et l’email de la pharmacie sont obligatoires.', 'Fermer', { duration: 4000 });
-      return;
-    }
 
     this.loading = true;
     this.pharmacieService.create({
-      code,
       nom: this.nouvellePharmacie.nom.trim(),
       adresse: this.nouvellePharmacie.adresse.trim(),
-      telephone: this.nouvellePharmacie.telephone,
-      email,
+      telephone: this.nouvellePharmacie.telephone.trim(),
+      email: email || '',
       regionId,
       password: mdp
     }).subscribe({
@@ -612,7 +683,7 @@ export class ParametrageSrComponent implements OnInit {
           role: 'Pharmacien Officine'
         });
 
-        this.nouvellePharmacie = { nom: '', code: '', ville: '', adresse: '', telephone: '', email: '', regionId };
+        this.nouvellePharmacie = { nom: '', adresse: '', telephone: '', email: '', regionId };
         this.snackBar.open('Pharmacie créée avec succès !', 'OK', { duration: 3000 });
       },
       error: (err) => {
