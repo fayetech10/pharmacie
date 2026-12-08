@@ -732,20 +732,16 @@ export class ParametrageSrComponent implements OnInit {
 
     const regionId = this.authService.getCurrentUser()?.regionId;
     if (!regionId) { this.snackBar.open('La région du compte connecté est introuvable.', 'Fermer', { duration: 4000 }); return; }
-    const username = `${this.nouvelAgentBcsu.prenom.toLowerCase().replace(/[^a-z0-9]/g, '')}.${this.nouvelAgentBcsu.nom.toLowerCase().replace(/[^a-z0-9]/g, '')}`;
-    const email = this.nouvelAgentBcsu.email || `${username}@sencsu.sn`;
-    const mdp = 'BCSU-' + Math.random().toString(36).substring(2, 8).toUpperCase();
+    const email = this.nouvelAgentBcsu.email.trim();
 
     this.loading = true;
     this.userService.create({
       nom: this.nouvelAgentBcsu.nom.trim(),
       prenom: this.nouvelAgentBcsu.prenom.trim(),
-      email,
-      username,
-      telephone: this.nouvelAgentBcsu.telephone,
+      email: email || null,
+      telephone: this.nouvelAgentBcsu.telephone.trim(),
       role: Role.BCSU,
-      regionId,
-      password: mdp
+      regionId
     }).subscribe({
       next: (res) => {
         this.loading = false;
@@ -758,7 +754,7 @@ export class ParametrageSrComponent implements OnInit {
           titre: `Compte Agent BCSU créé : ${u.prenom} ${u.nom}`,
           identifiant: u.username || u.email || '',
           motDePasse: res?.motDePasseTemporaire || '',
-          email: u.email || '',
+          email: email || '',
           role: 'Agent de Bureau Régional (BCSU)'
         });
 

@@ -492,7 +492,7 @@
           </div>
 
           <div>
-            <span class="text-[10px] text-slate-400 uppercase font-semibold block mb-0.5">{{ accesInfo.role === 'Pharmacien Officine' ? 'Mot de passe par défaut (à changer à la première connexion)' : 'Mot de passe temporaire' }}</span>
+            <span class="text-[10px] text-slate-400 uppercase font-semibold block mb-0.5">{{ ['Pharmacien Officine', 'Agent de Bureau Régional (BCSU)', 'Agent BCSU'].includes(accesInfo.role) ? 'Mot de passe par défaut (à changer à la première connexion)' : 'Mot de passe temporaire' }}</span>
             <div class="font-mono text-sm font-semibold text-emerald-700 select-all">{{ accesInfo.motDePasse }}</div>
           </div>
 
@@ -656,6 +656,63 @@
         <button (click)="creerStructure()" class="px-4 py-1.5 rounded-md bg-emerald-700 text-white font-medium hover:bg-emerald-800 transition shadow-2xs cursor-pointer">Créer la structure</button>
       </div>
     </div>
+  </div>
+
+  <!-- Modal Nouvel agent BCSU -->
+  <div *ngIf="afficherModalBcsu" class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/50 p-4"
+       role="dialog" aria-modal="true" aria-labelledby="titre-nouvel-agent-bcsu">
+    <section class="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl">
+      <header class="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
+        <h3 id="titre-nouvel-agent-bcsu" class="m-0 flex items-center gap-2 text-sm font-bold text-slate-900">
+          <mat-icon class="!h-5 !w-5 !text-xl text-emerald-700">person_add</mat-icon>
+          Nouvel agent BCSU
+        </h3>
+        <button type="button" (click)="afficherModalBcsu = false" aria-label="Fermer"
+                class="flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600">
+          <mat-icon>close</mat-icon>
+        </button>
+      </header>
+
+      <div class="space-y-4 p-5">
+        <p class="m-0 rounded-lg border border-emerald-100 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
+          L’identifiant sera généré à partir du prénom et du nom. Sans mot de passe saisi, le mot de passe initial
+          <strong class="font-mono">password123</strong> sera affiché après la création et devra être changé à la première connexion.
+        </p>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <label class="block text-xs font-semibold text-slate-700">
+            Prénom <span class="text-red-600">*</span>
+            <input [(ngModel)]="nouvelAgentBcsu.prenom" type="text" autocomplete="given-name" placeholder="Prénom"
+                   class="mt-1.5 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100">
+          </label>
+          <label class="block text-xs font-semibold text-slate-700">
+            Nom <span class="text-red-600">*</span>
+            <input [(ngModel)]="nouvelAgentBcsu.nom" type="text" autocomplete="family-name" placeholder="Nom"
+                   class="mt-1.5 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100">
+          </label>
+        </div>
+        <label class="block text-xs font-semibold text-slate-700">
+          Email <span class="font-normal text-slate-500">(facultatif)</span>
+          <input [(ngModel)]="nouvelAgentBcsu.email" type="email" autocomplete="email" placeholder="agent@exemple.sn"
+                 class="mt-1.5 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100">
+        </label>
+        <label class="block text-xs font-semibold text-slate-700">
+          Téléphone <span class="font-normal text-slate-500">(facultatif)</span>
+          <input [(ngModel)]="nouvelAgentBcsu.telephone" type="tel" autocomplete="tel" placeholder="77 000 00 00"
+                 class="mt-1.5 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100">
+        </label>
+      </div>
+
+      <footer class="flex justify-end gap-2 border-t border-slate-100 bg-slate-50 px-5 py-3">
+        <button type="button" (click)="afficherModalBcsu = false" [disabled]="loading"
+                class="min-h-11 rounded-lg border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50">
+          Annuler
+        </button>
+        <button type="button" (click)="creerAgentBcsu()" [disabled]="loading"
+                class="min-h-11 rounded-lg bg-emerald-700 px-4 text-xs font-bold text-white hover:bg-emerald-800 disabled:cursor-wait disabled:opacity-60">
+          {{ loading ? 'Création…' : 'Créer le compte' }}
+        </button>
+      </footer>
+    </section>
   </div>
 
   <!-- Modal Nouvelle Pharmacie -->
