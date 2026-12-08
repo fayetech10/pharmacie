@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, ElementRef, HostListener, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { StatusBadgeComponent } from '../../../shared/status-badge/status-badge.component';
 import { apparenceStatut } from '../../../core/models/statuts';
 import { CommonModule } from '@angular/common';
@@ -115,6 +115,11 @@ export class EspaceControleurComponent implements OnInit, OnDestroy {
   attestationSoinsErreur = false;
   telechargementAttestationEnCours = false;
   private requeteAttestationSoins = 0;
+
+  imageAgrandie: { src: string; titre: string } | null = null;
+  niveauZoomImage = 1;
+  private elementFocusAvantAgrandissement: HTMLElement | null = null;
+  @ViewChild('boutonFermerApercu') boutonFermerApercu?: ElementRef<HTMLButtonElement>;
 
   loading = false;
   factureDetailEnChargementId: string | null = null;
@@ -911,6 +916,35 @@ export class EspaceControleurComponent implements OnInit, OnDestroy {
         this.piecesDossier[type].erreur = true;
       }
     }
+  }
+
+  ouvrirApercuImage(image: string | undefined | null, titre: string, event?: Event): void {
+    if (!image) return;
+    this.elementFocusAvantAgrandissement = event?.currentTarget instanceof HTMLElement
+      ? event.currentTarget
+      : null;
+    this.imageAgrandie = { src: image, titre };
+    this.niveauZoomImage = 1;
+    setTimeout(() => this.boutonFermerApercu?.nativeElement.focus(), 0);
+  }
+
+  modifierZoomImage(delta: number): void {
+    this.niveauZoomImage = Math.min(3, Math.max(1, Math.round((this.niveauZoomImage + delta) * 100) / 100));
+  }
+
+  fermerApercuImage(): void {
+    if (!this.imageAgrandie) return;
+    this.imageAgrandie = null;
+    const elementRetour = this.elementFocusAvantAgrandissement;
+    this.elementFocusAvantAgrandissement = null;
+    setTimeout(() => elementRetour?.focus(), 0);
+  }
+
+  @HostListener('document:keydown.escape', ['$event'])
+  fermerApercuImageAvecEchap(event: KeyboardEvent): void {
+    if (!this.imageAgrandie) return;
+    event.preventDefault();
+    this.fermerApercuImage();
   }
 
   telechargerAttestationSoins(): void {
