@@ -729,14 +729,17 @@ export class FacturationCsuPosteComponent implements OnInit, OnDestroy {
 
   /**
    * Prestation tapée sous le nom d'une prestation déjà enregistrée par le poste : la ligne s'y
-   * rattache (pas de doublon dans ses prestations) et en reprend le prix si l'agent n'en a
-   * pas encore saisi. Le texte tapé reste tel quel — plus de liste déroulante (19/10/2026).
+   * rattache (pas de doublon dans ses prestations) et reprend le prix du catalogue quand
+   * l'agent change de prestation. Le texte tapé reste tel quel — plus de liste déroulante (19/10/2026).
    */
   private rattacherAuTarif(ligne: LigneSaisie, tarif: TarifHorsCsu) {
+    const changementTarif = ligne.tarifId !== tarif.id;
     ligne.tarifId = tarif.id;
     ligne.prestationId = undefined;
     ligne.nouvelle = false;
-    if (ligne.prixUnitaire == null || String(ligne.prixUnitaire) === '') ligne.prixUnitaire = tarif.prix;
+    if (changementTarif || ligne.prixUnitaire == null || String(ligne.prixUnitaire) === '') {
+      ligne.prixUnitaire = tarif.prix;
+    }
     // La prestation apporte son service (il n'est plus saisi dans le formulaire).
     ligne.service = tarif.categorie || '';
   }
