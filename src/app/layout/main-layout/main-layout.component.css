@@ -447,6 +447,178 @@
   color: var(--text-muted);
 }
 
+/* Espace régional — shell clair inspiré de la console OVHcloud.
+   Le thème reste limité au rôle régional; les autres espaces conservent leur chrome actuel. */
+.app-layout.regionale-theme {
+  font-family: "Source Sans Pro", Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+  --bg: #f5f6f7;
+  --card-bg: #ffffff;
+  --text-primary: #202124;
+  --text-secondary: #4b5563;
+  --text-muted: #68717d;
+  --border-cadre: #dfe3e8;
+  --border: var(--border-cadre);
+  --border-light: #eceff2;
+  --border-strong: #c9ced6;
+  --field-bg: #f3f4f6;
+  --field-fill: #f3f4f6;
+  --field-fill-hover: #e9ebee;
+  --radius-sm: 5px;
+  --radius: 7px;
+  --radius-lg: 8px;
+  --shadow-sm: 0 1px 2px rgba(17, 24, 39, 0.035);
+  --shadow: 0 1px 2px rgba(17, 24, 39, 0.04);
+  --shadow-md: 0 4px 12px rgba(17, 24, 39, 0.08);
+}
+
+.app-layout.regionale-theme .font-sans {
+  font-family: inherit;
+}
+
+.app-layout.regionale-theme .sidebar-desktop {
+  background: #fff;
+  border-right-color: #e1e4e8;
+  box-shadow: none;
+}
+
+.app-layout.regionale-theme .sidebar-brand,
+.app-layout.regionale-theme .sidebar-footer {
+  background: #fff;
+  border-color: #e8eaed;
+}
+
+.app-layout.regionale-theme .sidebar-brand .text-white,
+.app-layout.regionale-theme .sidebar-user-btn .text-white {
+  color: #202124;
+}
+
+.app-layout.regionale-theme .sidebar-toggle-btn {
+  background: #f5f6f7;
+  border-color: #e1e4e8;
+  color: #5f6368;
+}
+
+.app-layout.regionale-theme .sidebar-toggle-btn:hover {
+  background: #eceff1;
+  border-color: #d5d9de;
+  color: #202124;
+}
+
+.app-layout.regionale-theme .sidebar-nav {
+  scrollbar-color: #d4d8dd transparent;
+}
+
+.app-layout.regionale-theme .nav-group-header {
+  color: #737982;
+}
+
+.app-layout.regionale-theme .nav-group-header:hover {
+  background: #f6f7f8;
+  color: #30343b;
+}
+
+.app-layout.regionale-theme .nav-group-chevron,
+.app-layout.regionale-theme .sidebar-user-btn .text-ink-text,
+.app-layout.regionale-theme .sidebar-user-btn > mat-icon {
+  color: #737982;
+}
+
+.app-layout.regionale-theme .nav-group-divider {
+  background: #e5e7eb;
+}
+
+.app-layout.regionale-theme .sidebar-nav-link {
+  color: #454b54;
+}
+
+.app-layout.regionale-theme .sidebar-nav-link:hover {
+  background: #f3f4f6;
+  border-color: #eceff2;
+  color: #202124;
+}
+
+.app-layout.regionale-theme .sidebar-nav-link.active {
+  background: var(--primary-light);
+  border-color: #d9eee5;
+  color: var(--primary-dark);
+  box-shadow: none;
+}
+
+.app-layout.regionale-theme .sidebar-nav-link.active::before {
+  left: -10px;
+  background: var(--primary);
+  box-shadow: none;
+}
+
+.app-layout.regionale-theme .sidebar-nav-link.active mat-icon,
+.app-layout.regionale-theme .sidebar-nav-link mat-icon,
+.app-layout.regionale-theme .sidebar-nav-link:hover mat-icon {
+  color: var(--primary);
+}
+
+.app-layout.regionale-theme .sidebar-nav-link:focus-visible,
+.app-layout.regionale-theme .nav-group-header:focus-visible,
+.app-layout.regionale-theme .sidebar-toggle-btn:focus-visible,
+.app-layout.regionale-theme .sidebar-user-btn:focus-visible {
+  outline-color: var(--primary);
+}
+
+.app-layout.regionale-theme .sidebar-user-btn {
+  background: #fff;
+  border-color: #e5e7eb;
+}
+
+.app-layout.regionale-theme .sidebar-user-btn:hover {
+  background: #f7f8f9;
+  border-color: #dfe3e8;
+}
+
+.app-layout.regionale-theme .nav-badge {
+  border-color: #fff;
+  box-shadow: 0 0 0 2px #fff;
+}
+
+.app-layout.regionale-theme .main-content-wrapper > header.md\:hidden {
+  background: #fff;
+  box-shadow: none;
+  border-bottom: 1px solid #e1e4e8;
+}
+
+.app-layout.regionale-theme .main-content-wrapper > header.md\:hidden .text-white {
+  color: #202124;
+}
+
+.app-layout.regionale-theme .main-content-wrapper > header.md\:hidden button {
+  color: #454b54;
+  background: #f3f4f6;
+}
+
+.app-layout.regionale-theme .main-content-wrapper > div.fixed aside {
+  background: #fff;
+}
+
+.app-layout.regionale-theme .main-content-wrapper > div.fixed aside > div:first-child {
+  border-color: #e5e7eb;
+}
+
+.app-layout.regionale-theme .main-content-wrapper > div.fixed aside .text-white {
+  color: #202124;
+}
+
+.app-layout.regionale-theme .main-content-wrapper > div.fixed aside button[aria-label="Fermer le menu"] {
+  color: #454b54;
+  background: #f3f4f6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-layout.regionale-theme .sidebar-desktop,
+  .app-layout.regionale-theme .sidebar-nav-link,
+  .app-layout.regionale-theme .sidebar-nav-link mat-icon,
+  .app-layout.regionale-theme .sidebar-user-btn {
+    transition: none;
+  }
+}
+
 @keyframes modalIn {
   from { opacity: 0; transform: translateY(20px) scale(0.95); }
   to   { opacity: 1; transform: translateY(0) scale(1); }

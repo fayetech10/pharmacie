@@ -8,7 +8,7 @@
       <p class="!m-0 text-[12px] font-semibold uppercase tracking-wider text-primary">
         Service régional<span *ngIf="regionNom"> · {{ regionNom }}</span>
       </p>
-      <h1 id="regional-dashboard-title" class="!m-0 text-[22px] font-bold leading-tight tracking-tight text-text-primary">
+      <h1 id="regional-dashboard-title" class="!m-0 text-[26px] font-bold leading-tight tracking-tight text-text-primary sm:text-[30px]">
         Tableau de bord
       </h1>
       <p class="!m-0 text-[13px] text-text-secondary">{{ libellePeriode }}</p>
@@ -498,6 +498,28 @@
       </button>
     </div>
 
+    <div class="table-toolbar" role="search" aria-label="Recherche et filtres des structures">
+      <label class="table-search">
+        <mat-icon aria-hidden="true">search</mat-icon>
+        <span class="sr-only">Rechercher une structure, un code ou un district</span>
+        <input type="search" [(ngModel)]="rechercheStructure"
+               placeholder="Rechercher une structure…"
+               aria-label="Rechercher une structure, un code ou un district" />
+      </label>
+      <label class="table-filter">
+        <mat-icon aria-hidden="true">filter_list</mat-icon>
+        <span class="sr-only">Filtrer par type de structure</span>
+        <select [(ngModel)]="filtreTypeStructure" aria-label="Filtrer par type de structure">
+          <option value="TOUS">Tous les types</option>
+          <option value="EPS">Hôpital (EPS)</option>
+          <option value="CS">Centre de santé (CS)</option>
+          <option value="PS">Poste de santé (PS)</option>
+          <option value="PHARMACIE">Pharmacie</option>
+        </select>
+      </label>
+      <span class="table-result-count" aria-live="polite">{{ structuresFiltrees.length }} résultat{{ structuresFiltrees.length > 1 ? 's' : '' }}</span>
+    </div>
+
     <div *ngIf="loadingStructures" class="space-y-2" aria-hidden="true">
       <div *ngFor="let i of [1,2,3,4,5]" class="h-11 animate-pulse rounded-lg bg-field"></div>
     </div>
@@ -507,8 +529,14 @@
       Aucune structure n'a saisi de facture
     </p>
 
+    <p *ngIf="!loadingStructures && structuresSuivies.length > 0 && structuresFiltrees.length === 0" class="etat-vide">
+      <mat-icon aria-hidden="true">search_off</mat-icon>
+      Aucune structure ne correspond à ces critères.
+      <button type="button" class="lien-action" (click)="reinitialiserFiltresStructures()">Effacer les filtres</button>
+    </p>
+
     <!-- Tableau (ordinateur) -->
-    <div *ngIf="!loadingStructures && structuresSuivies.length > 0" class="-mx-5 -mb-5 hidden lg:block">
+    <div *ngIf="!loadingStructures && structuresFiltrees.length > 0" class="-mx-5 -mb-5 hidden lg:block">
       <table class="w-full text-left">
         <thead>
           <tr class="border-t border-border-light bg-field">
@@ -520,7 +548,7 @@
           </tr>
         </thead>
         <tbody>
-          <tr *ngFor="let s of structuresSuivies.slice(0, 7); trackBy: trackByStructure"
+          <tr *ngFor="let s of structuresFiltrees; trackBy: trackByStructure"
               (click)="naviguerVersStructure(s)" (keydown.enter)="naviguerVersStructure(s)"
               tabindex="0" role="link" [attr.aria-label]="'Ouvrir les factures de ' + s.nom"
               class="ligne-structure">
@@ -557,8 +585,8 @@
     </div>
 
     <!-- Cartes (mobile et tablette) -->
-    <ul *ngIf="!loadingStructures && structuresSuivies.length > 0" class="-mx-1 !my-0 space-y-1 !p-0 lg:hidden" role="list">
-      <li *ngFor="let s of structuresSuivies.slice(0, 5); trackBy: trackByStructure" class="list-none">
+    <ul *ngIf="!loadingStructures && structuresFiltrees.length > 0" class="-mx-1 !my-0 space-y-1 !p-0 lg:hidden" role="list">
+      <li *ngFor="let s of structuresFiltrees.slice(0, 5); trackBy: trackByStructure" class="list-none">
         <button type="button" (click)="naviguerVersStructure(s)" class="ligne-action pressable"
                 [attr.aria-label]="'Ouvrir les factures de ' + s.nom">
           <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-field text-[11px] font-bold text-text-secondary">

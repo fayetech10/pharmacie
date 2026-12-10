@@ -173,6 +173,8 @@ export class RegionalDashboardComponent implements OnInit {
 
   // Données
   structuresSuivies: StructureEnregistrementRow[] = [];
+  rechercheStructure = '';
+  filtreTypeStructure = 'TOUS';
   pharmaciesSuivies: PharmacieEnregistrementRow[] = [];
   districtsSuivis: DistrictEnregistrementRow[] = [];
   bcsuRows: SuiviBcsuRow[] = [];
@@ -549,6 +551,21 @@ export class RegionalDashboardComponent implements OnInit {
 
   get nombreStructuresActives(): number {
     return this.structuresSuivies.filter(structure => structure.actif).length;
+  }
+
+  get structuresFiltrees(): StructureEnregistrementRow[] {
+    const recherche = normaliser(this.rechercheStructure.trim());
+    return this.structuresSuivies
+      .filter(structure => this.filtreTypeStructure === 'TOUS'
+        || (structure.type || '').toUpperCase() === this.filtreTypeStructure)
+      .filter(structure => !recherche || [structure.nom, structure.code, structure.districtNom]
+        .some(valeur => normaliser(valeur).includes(recherche)))
+      .slice(0, 7);
+  }
+
+  reinitialiserFiltresStructures(): void {
+    this.rechercheStructure = '';
+    this.filtreTypeStructure = 'TOUS';
   }
 
   get filtresActifsCount(): number {
