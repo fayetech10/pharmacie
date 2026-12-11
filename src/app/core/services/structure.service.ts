@@ -188,6 +188,12 @@ export class StructureService {
   getFacture(id: string, options?: { fresh?: boolean }): Observable<FactureStructure> {
     return this.api.get<FactureStructure>(`/factures-structure/${id}`, { fresh: options?.fresh });
   }
+
+  marquerReceptionPhysique(id: string): Observable<FactureStructure> {
+    return this.api.post<FactureStructure>(`/factures-structure/${id}/reception-physique`, {}).pipe(
+      tap(() => this.factureEvents.notifyChanged())
+    );
+  }
   createFacture(req: FactureStructureRequest, options?: { silencieux?: boolean }): Observable<FactureStructure> {
     return this.api.post<FactureStructure>('/factures-structure', req, options);
   }

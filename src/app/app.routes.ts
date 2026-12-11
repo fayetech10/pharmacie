@@ -52,6 +52,7 @@ export const routes: Routes = [
           { path: 'enregistrement-prestataires/patient/:patientId', loadComponent: () => import('./features/espace-region/suivi-enregistrement/patient-detail-suivi.component').then(m => m.PatientDetailSuiviComponent) },
           { path: 'factures-structures', loadComponent: () => import('./features/espace-region/factures-structures/factures-structures.component').then(m => m.FacturesStructuresComponent) },
           { path: 'factures-pharmacies', loadComponent: () => import('./features/espace-region/factures-pharmacies/factures-pharmacies.component').then(m => m.FacturesPharmaciesComponent) },
+          { path: 'reception-physique', loadComponent: () => import('./features/espace-region/reception-factures-physiques/reception-factures-physiques.component').then(m => m.ReceptionFacturesPhysiquesComponent) },
           { path: 'suivi-traitement', loadComponent: () => import('./features/espace-region/suivi-traitement/suivi-traitement.component').then(m => m.SuiviTraitementComponent) },
           { path: 'suivi-bcsu', loadComponent: () => import('./features/espace-region/suivi-bcsu/suivi-bcsu.component').then(m => m.SuiviBcsuComponent) },
           { path: 'parametrage', loadComponent: () => import('./features/espace-region/parametrage-sr/parametrage-sr.component').then(m => m.ParametrageSrComponent) },

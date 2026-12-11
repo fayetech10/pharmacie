@@ -1,0 +1,94 @@
+<section class="space-y-5">
+  <header class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div>
+      <h1 class="m-0 text-xl font-bold text-slate-900">Réception des factures physiques</h1>
+      <p class="mt-1 text-sm text-slate-500">Suivez le document papier associé à chaque facture numérique.</p>
+    </div>
+    <button type="button" (click)="charger()" [disabled]="charge"
+            class="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+      <mat-icon class="!h-5 !w-5 !text-xl">refresh</mat-icon> Actualiser
+    </button>
+  </header>
+
+  <div class="grid grid-cols-2 gap-3 sm:max-w-lg">
+    <div class="rounded-xl border border-slate-200 bg-white p-4">
+      <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">En attente</div>
+      <div class="mt-1 text-2xl font-bold tabular-nums text-amber-700">{{ nbEnAttente }}</div>
+    </div>
+    <div class="rounded-xl border border-slate-200 bg-white p-4">
+      <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Réceptionnées</div>
+      <div class="mt-1 text-2xl font-bold tabular-nums text-emerald-700">{{ nbReceptionnees }}</div>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 gap-2 rounded-xl border border-slate-200 bg-white p-3 sm:grid-cols-2 lg:grid-cols-5">
+    <label class="relative lg:col-span-2">
+      <span class="sr-only">Rechercher une facture</span>
+      <mat-icon class="absolute left-3 top-2.5 !h-5 !w-5 !text-xl text-slate-400">search</mat-icon>
+      <input type="search" [(ngModel)]="recherche" placeholder="N° facture, structure, district…"
+             class="h-10 w-full rounded-lg border border-slate-300 bg-white pl-10 pr-3 text-sm focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-100">
+    </label>
+    <label>
+      <span class="sr-only">Filtrer par type de structure</span>
+      <select [(ngModel)]="filtreType" class="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-700">
+        <option value="">Toutes les structures</option><option value="STRUCTURE">Structures de soins</option><option value="PHARMACIE">Pharmacies</option>
+      </select>
+    </label>
+    <label>
+      <span class="sr-only">Filtrer par mois</span>
+      <select [(ngModel)]="mois" class="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-700">
+        <option value="">Tous les mois</option><option *ngFor="let nom of moisNoms.slice(1); let i = index" [ngValue]="i + 1">{{ nom }}</option>
+      </select>
+    </label>
+    <label>
+      <span class="sr-only">Filtrer par année</span>
+      <select [(ngModel)]="annee" class="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-700">
+        <option value="">Toutes les années</option><option *ngFor="let an of anneesDisponibles" [ngValue]="an">{{ an }}</option>
+      </select>
+    </label>
+    <label class="sm:col-span-2 lg:col-span-5">
+      <span class="sr-only">Filtrer par réception physique</span>
+      <select [(ngModel)]="statutPhysique" class="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-700 sm:w-64">
+        <option value="">Tous les états physiques</option><option value="EN_ATTENTE">Non réceptionnées</option><option value="RECEPTIONNEE">Réceptionnées</option>
+      </select>
+    </label>
+  </div>
+
+  <div *ngIf="charge" class="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500" role="status">Chargement des factures…</div>
+  <div *ngIf="!charge" class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+    <div class="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-3">
+      <span class="text-sm font-semibold text-slate-800">Factures numériques</span>
+      <span class="text-xs text-slate-500">{{ facturesFiltrees.length }} résultat(s)</span>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full min-w-[900px] text-left text-sm">
+        <thead class="bg-slate-100 text-xs uppercase tracking-wide text-slate-600">
+          <tr><th class="px-4 py-3">N° facture / période</th><th class="px-4 py-3">Structure émettrice</th><th class="px-4 py-3">District</th><th class="px-4 py-3">Facture numérique</th><th class="px-4 py-3">Facture physique</th><th class="px-4 py-3 text-right">Montant</th><th class="px-4 py-3 text-right">Action</th></tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          <tr *ngFor="let f of facturesFiltrees" class="align-middle hover:bg-slate-50">
+            <td class="px-4 py-3"><div class="font-mono font-semibold text-slate-900">{{ f.numero }}</div><div class="mt-0.5 text-xs text-slate-500">{{ moisNoms[f.mois] }} {{ f.annee }}</div></td>
+            <td class="px-4 py-3"><div class="font-semibold text-slate-800">{{ f.etablissementNom }}</div><div class="mt-0.5 text-xs text-slate-500">{{ libelleType(f) }}<span *ngIf="f.etablissementCode"> · {{ f.etablissementCode }}</span></div></td>
+            <td class="px-4 py-3 text-slate-600">{{ f.districtNom || '—' }}</td>
+            <td class="px-4 py-3"><span class="inline-flex rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-800">{{ libelleStatutNumerique(f.statut) }}</span></td>
+            <td class="px-4 py-3">
+              <span *ngIf="f.receptionPhysiqueLe; else attente" class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800"><mat-icon class="!h-4 !w-4 !text-base">check_circle</mat-icon> Réceptionnée</span>
+              <ng-template #attente><span class="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800"><mat-icon class="!h-4 !w-4 !text-base">schedule</mat-icon> Non réceptionnée</span></ng-template>
+              <div *ngIf="f.receptionPhysiqueLe" class="mt-1 text-[11px] text-slate-500">{{ f.receptionPhysiqueParNom }} · {{ formatDate(f.receptionPhysiqueLe) }}</div>
+            </td>
+            <td class="px-4 py-3 text-right font-mono font-semibold text-slate-800">{{ formatMontant(f.montantTotal) }}</td>
+            <td class="px-4 py-3 text-right">
+              <button *ngIf="auth.isControleur() && !f.receptionPhysiqueLe" type="button" (click)="confirmerReception(f, $event)" [disabled]="receptionEnCoursId === f.id"
+                      class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:cursor-wait disabled:opacity-60">
+                <mat-icon class="!h-4 !w-4 !text-base">{{ receptionEnCoursId === f.id ? 'sync' : 'inventory' }}</mat-icon>{{ receptionEnCoursId === f.id ? 'Enregistrement…' : 'Marquer comme réceptionnée' }}
+              </button>
+              <span *ngIf="auth.isControleur() && f.receptionPhysiqueLe" class="text-xs font-medium text-emerald-700">Enregistrée</span>
+              <span *ngIf="!auth.isControleur()" class="text-xs text-slate-400">Consultation</span>
+            </td>
+          </tr>
+          <tr *ngIf="facturesFiltrees.length === 0"><td colspan="7" class="px-4 py-12 text-center text-sm text-slate-500">Aucune facture ne correspond à ces filtres.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>

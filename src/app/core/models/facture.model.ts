@@ -79,6 +79,9 @@ export interface Facture {
   controleurId?: string;
   controleurNom?: string;
   dateAssignation?: string;
+  receptionPhysiqueParId?: string;
+  receptionPhysiqueParNom?: string;
+  receptionPhysiqueLe?: string;
   createdAt: string;
   updatedAt: string;
 }

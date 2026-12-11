@@ -251,6 +251,9 @@ export interface FactureStructure {
   controleurId?: string;
   controleurNom?: string;
   dateAssignation?: string;
+  receptionPhysiqueParId?: string;
+  receptionPhysiqueParNom?: string;
+  receptionPhysiqueLe?: string;
   /** Reprise de l'ancienne application (import du Service Régional) : statut d'origine conservé. */
   importee?: boolean | null;
   /** Numéro de la facture dans l'ancienne application. */

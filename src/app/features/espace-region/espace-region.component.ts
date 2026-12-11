@@ -40,7 +40,7 @@ export class EspaceRegionComponent implements OnInit {
   ) {}
 
   get showControleurView(): boolean {
-    return this.authService.isControleur();
+    return this.authService.isControleur() && !this.router.url.includes('/reception-physique');
   }
 
   ngOnInit(): void {

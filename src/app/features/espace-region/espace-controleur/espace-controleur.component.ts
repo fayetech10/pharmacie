@@ -61,7 +61,8 @@ export type ModeControleur = 'FACTURES' | 'CONTROLE';
   selector: 'app-espace-controleur',
   standalone: true,
   imports: [StatusBadgeComponent, CommonModule, FormsModule, MatIconModule, MatTooltipModule, MatSnackBarModule],
-  templateUrl: './espace-controleur.component.html'
+  templateUrl: './espace-controleur.component.html',
+  styleUrls: ['./espace-controleur.component.css']
 })
 export class EspaceControleurComponent implements OnInit, OnDestroy {
   // Parcours direct :
@@ -79,6 +80,9 @@ export class EspaceControleurComponent implements OnInit, OnDestroy {
 
   // Filtre par régime
   filtreRegime: string = '';
+  filtreMois: number | '' = '';
+  filtreAnnee: number | '' = '';
+  readonly moisNoms = ['', 'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
 
   facturesAssignees: FactureAssigneeResume[] = [];
   regimesDisponibles: { code: string; label: string; count: number }[] = [];
@@ -294,10 +298,16 @@ export class EspaceControleurComponent implements OnInit, OnDestroy {
     this.recalculerFacturesAffectees();
   }
 
+  get anneesDisponibles(): number[] {
+    return [...new Set(this.facturesAssignees.map(f => f.annee))].sort((a, b) => b - a);
+  }
+
   get facturesFiltrees(): FactureAssigneeResume[] {
     return this.facturesAssignees.filter(f => {
       if (this.filtreStatut && f.statut !== this.filtreStatut) return false;
       if (this.filtreRegime && this.getRegimeCodeEffectif(f) !== this.filtreRegime) return false;
+      if (this.filtreMois !== '' && f.mois !== Number(this.filtreMois)) return false;
+      if (this.filtreAnnee !== '' && f.annee !== Number(this.filtreAnnee)) return false;
       return true;
     });
   }
@@ -1011,13 +1021,19 @@ export class EspaceControleurComponent implements OnInit, OnDestroy {
 
   countParStatut(statut: string): number {
     return this.facturesAssignees.filter(f =>
-      f.statut === statut && (!this.filtreRegime || this.getRegimeCodeEffectif(f) === this.filtreRegime)
+      f.statut === statut && this.correspondAuxFiltresPeriode(f)
+        && (!this.filtreRegime || this.getRegimeCodeEffectif(f) === this.filtreRegime)
     ).length;
   }
 
   get totalFacturesFiltreesParRegime(): number {
-    if (!this.filtreRegime) return this.facturesAssignees.length;
-    return this.facturesAssignees.filter(f => this.getRegimeCodeEffectif(f) === this.filtreRegime).length;
+    return this.facturesAssignees.filter(f => this.correspondAuxFiltresPeriode(f)
+      && (!this.filtreRegime || this.getRegimeCodeEffectif(f) === this.filtreRegime)).length;
+  }
+
+  private correspondAuxFiltresPeriode(f: FactureAssigneeResume): boolean {
+    return (this.filtreMois === '' || f.mois === Number(this.filtreMois))
+      && (this.filtreAnnee === '' || f.annee === Number(this.filtreAnnee));
   }
 
   ouvrirFacture(f: FactureAssigneeResume): void {

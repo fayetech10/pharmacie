@@ -1,84 +1,120 @@
-<div class="fade-in space-y-4">
-
-  <!-- Sélecteur de contrôleur pour l'administrateur / superviseur SR uniquement -->
-  <div *ngIf="mode === 'FACTURES' && auth.isAdminSR()" class="flex items-center justify-end gap-2">
-    <label class="text-xs font-semibold text-slate-600">Vue contrôleur :</label>
-    <select [(ngModel)]="controleurFiltreId" (ngModelChange)="chargerFacturesAssignees()"
-            class="text-xs px-2.5 py-1.5 rounded-md border border-slate-300 bg-white font-medium text-slate-700 cursor-pointer focus:border-emerald-600 focus:outline-none">
-      <option value="">Mon profil ({{ controleurNomActuel }})</option>
-      <option *ngFor="let c of controleursDisponibles" [value]="c.id">
-        {{ c.prenom }} {{ c.nom }}
-      </option>
-    </select>
-  </div>
+<div class="fade-in space-y-6">
 
   <!-- ========================================== -->
   <!-- NIVEAU 1 : LISTE DES FACTURES AFFECTÉES    -->
   <!-- ========================================== -->
-  <div *ngIf="mode === 'FACTURES'" class="space-y-4 fade-in">
+  <div *ngIf="mode === 'FACTURES'" class="space-y-6 fade-in">
 
-    <!-- Cartes résumé épurées -->
-    <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
-      <div class="bg-white p-3.5 rounded-lg border border-slate-200/80 cursor-pointer hover:border-slate-300 transition" (click)="setFiltreStatut('')">
-        <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Total Affectées</div>
-        <div class="text-xl font-semibold font-mono tabular-nums text-slate-900 mt-1">{{ totalFacturesFiltreesParRegime }}</div>
+    <header class="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+      <div class="min-w-0">
+        <p class="!m-0 text-[12px] font-semibold uppercase tracking-wider text-primary">Espace régional · Contrôleur</p>
+        <h1 class="!m-0 text-[26px] font-bold leading-tight tracking-tight text-text-primary sm:text-[30px]">Tableau de bord</h1>
+        <p class="!m-0 text-[13px] text-text-secondary">Suivi des factures qui vous sont affectées.</p>
       </div>
+      <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Période et actions">
+        <label class="selecteur">
+          <span class="sr-only">Année</span>
+          <select [(ngModel)]="filtreAnnee" (ngModelChange)="onFiltreFacturesChange()" aria-label="Année">
+            <option value="">Toutes les années</option>
+            <option *ngFor="let annee of anneesDisponibles" [ngValue]="annee">{{ annee }}</option>
+          </select><mat-icon aria-hidden="true">expand_more</mat-icon>
+        </label>
+        <label class="selecteur">
+          <span class="sr-only">Mois</span>
+          <select [(ngModel)]="filtreMois" (ngModelChange)="onFiltreFacturesChange()" aria-label="Mois">
+            <option value="">Tous les mois</option>
+            <option *ngFor="let nom of moisNoms.slice(1); let index = index" [ngValue]="index + 1">{{ nom }}</option>
+          </select><mat-icon aria-hidden="true">expand_more</mat-icon>
+        </label>
+        <label *ngIf="auth.isAdminSR()" class="selecteur">
+          <span class="sr-only">Vue contrôleur</span>
+          <select [(ngModel)]="controleurFiltreId" (ngModelChange)="chargerFacturesAssignees()" aria-label="Vue contrôleur">
+            <option value="">Mon profil ({{ controleurNomActuel }})</option>
+            <option *ngFor="let c of controleursDisponibles" [value]="c.id">{{ c.prenom }} {{ c.nom }}</option>
+          </select><mat-icon aria-hidden="true">expand_more</mat-icon>
+        </label>
+        <button type="button" (click)="chargerFacturesAssignees()" [disabled]="loading" class="bouton-icone pressable"
+                [attr.aria-label]="loading ? 'Actualisation en cours' : 'Actualiser les factures'" title="Actualiser">
+          <mat-icon [class.animate-spin]="loading">refresh</mat-icon>
+        </button>
+      </div>
+    </header>
 
-      <div class="bg-white p-3.5 rounded-lg border border-slate-200/80 cursor-pointer hover:border-amber-300 transition" (click)="setFiltreStatut('A_TRAITER')">
-        <div class="flex items-center justify-between gap-1">
-          <div class="text-[11px] font-semibold text-amber-700 uppercase tracking-wider">À traiter</div>
-          <span *ngIf="nbNouvellesFactures > 0"
-                class="inline-flex items-center gap-0.5 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 animate-pulse motion-reduce:animate-none"
-                title="Nouvelles factures non ouvertes">
-            <mat-icon class="!h-3.5 !w-3.5 !text-sm">fiber_new</mat-icon>
-            {{ nbNouvellesFactures }}
-          </span>
+    <section aria-labelledby="titre-file-controleur">
+      <div class="mb-3 flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 id="titre-file-controleur" class="!m-0 text-[17px] font-bold text-text-primary">À faire maintenant</h2>
+          <p class="!m-0 text-[13px] text-text-secondary">Factures affectées qui attendent une décision.</p>
         </div>
-        <div class="text-xl font-semibold font-mono tabular-nums text-amber-700 mt-1">{{ countParStatut('A_TRAITER') }}</div>
+        <span *ngIf="!loading && facturesAffectees.length === 0" class="text-[12.5px] font-medium text-text-muted">Tout est à jour</span>
       </div>
 
-      <div class="bg-white p-3.5 rounded-lg border border-slate-200/80 cursor-pointer hover:border-blue-300 transition" (click)="setFiltreStatut('EN_COURS_SR')">
-        <div class="text-[11px] font-semibold text-blue-700 uppercase tracking-wider">En cours SR</div>
-        <div class="text-xl font-semibold font-mono tabular-nums text-blue-700 mt-1">{{ countParStatut('EN_COURS_SR') }}</div>
-      </div>
+    <!-- Indicateurs et raccourcis de statut -->
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5" [attr.aria-busy]="loading">
+      <button type="button" (click)="setFiltreStatut('')" class="tache pressable carte-levee"
+              [class.tache--vide]="!loading && totalFacturesFiltreesParRegime === 0"
+              [attr.aria-pressed]="filtreStatut === ''" aria-label="Afficher toutes les factures">
+        <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-light text-primary"><mat-icon>receipt_long</mat-icon></span>
+        <span class="tache__nombre">{{ loading ? '…' : totalFacturesFiltreesParRegime }}</span>
+        <span class="text-[14px] font-bold leading-snug text-text-primary">Total affectées</span>
+      </button>
 
-      <div class="bg-white p-3.5 rounded-lg border border-slate-200/80 cursor-pointer hover:border-emerald-300 transition" (click)="setFiltreStatut('VALIDEE_SR')">
-        <div class="text-[11px] font-semibold text-emerald-700 uppercase tracking-wider">Validées SR</div>
-        <div class="text-xl font-semibold font-mono tabular-nums text-emerald-700 mt-1">{{ countParStatut('VALIDEE_SR') }}</div>
-      </div>
+      <button type="button" (click)="setFiltreStatut('A_TRAITER')" class="tache pressable carte-levee"
+              [class.tache--vide]="!loading && countParStatut('A_TRAITER') === 0"
+              [attr.aria-pressed]="filtreStatut === 'A_TRAITER'" aria-label="Afficher les factures à traiter">
+        <span class="flex items-center justify-between gap-2"><span class="flex h-10 w-10 items-center justify-center rounded-xl bg-warning-light text-warning"><mat-icon>pending_actions</mat-icon></span>
+          <span *ngIf="nbNouvellesFactures > 0" class="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">{{ nbNouvellesFactures }} nouvelles</span></span>
+        <span class="tache__nombre">{{ loading ? '…' : countParStatut('A_TRAITER') }}</span><span class="text-[14px] font-bold text-text-primary">À traiter</span>
+      </button>
 
-      <div class="bg-white p-3.5 rounded-lg border border-slate-200/80 cursor-pointer hover:border-rose-300 transition" (click)="setFiltreStatut('REJETEE_SR')">
-        <div class="text-[11px] font-semibold text-rose-700 uppercase tracking-wider">Rejetées SR</div>
-        <div class="text-xl font-semibold font-mono tabular-nums text-rose-700 mt-1">{{ countParStatut('REJETEE_SR') }}</div>
-      </div>
+      <button type="button" (click)="setFiltreStatut('EN_COURS_SR')" class="tache pressable carte-levee"
+              [class.tache--vide]="!loading && countParStatut('EN_COURS_SR') === 0"
+              [attr.aria-pressed]="filtreStatut === 'EN_COURS_SR'" aria-label="Afficher les factures en cours de contrôle">
+        <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-info-light text-info"><mat-icon>fact_check</mat-icon></span>
+        <span class="tache__nombre">{{ loading ? '…' : countParStatut('EN_COURS_SR') }}</span><span class="text-[14px] font-bold text-text-primary">En cours SR</span>
+      </button>
+
+      <button type="button" (click)="setFiltreStatut('VALIDEE_SR')" class="tache pressable carte-levee"
+              [class.tache--vide]="!loading && countParStatut('VALIDEE_SR') === 0"
+              [attr.aria-pressed]="filtreStatut === 'VALIDEE_SR'" aria-label="Afficher les factures validées">
+        <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-success-light text-success"><mat-icon>task_alt</mat-icon></span>
+        <span class="tache__nombre">{{ loading ? '…' : countParStatut('VALIDEE_SR') }}</span><span class="text-[14px] font-bold text-text-primary">Validées SR</span>
+      </button>
+
+      <button type="button" (click)="setFiltreStatut('REJETEE_SR')" class="tache pressable carte-levee"
+              [class.tache--vide]="!loading && countParStatut('REJETEE_SR') === 0"
+              [attr.aria-pressed]="filtreStatut === 'REJETEE_SR'" aria-label="Afficher les factures rejetées">
+        <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-rose-700"><mat-icon>cancel</mat-icon></span>
+        <span class="tache__nombre">{{ loading ? '…' : countParStatut('REJETEE_SR') }}</span><span class="text-[14px] font-bold text-text-primary">Rejetées SR</span>
+      </button>
     </div>
 
     <!-- Filtres par boutons segmentés + filtre régime -->
     <div class="flex flex-wrap items-center gap-2">
       <button type="button" (click)="setFiltreStatut('')"
-              [class]="filtreStatut === '' ? 'bg-primary-600 text-white' : 'bg-white text-slate-700 border border-slate-200'"
-              class="px-3 py-1.5 rounded-lg text-xs font-semibold shadow-sm transition cursor-pointer">
+              [class]="filtreStatut === '' ? 'bg-primary text-white border border-primary' : 'bg-white text-text-secondary border border-border'"
+              class="min-h-9 px-3 py-1.5 rounded-lg text-xs font-semibold shadow-sm transition cursor-pointer focus-visible:outline-2 focus-visible:outline-primary">
         Toutes ({{ totalFacturesFiltreesParRegime }})
       </button>
       <button type="button" (click)="setFiltreStatut('A_TRAITER')"
-              [class]="filtreStatut === 'A_TRAITER' ? 'bg-amber-600 text-white' : 'bg-white text-slate-700 border border-slate-200'"
-              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold shadow-sm transition cursor-pointer">
+              [class]="filtreStatut === 'A_TRAITER' ? 'bg-warning text-white border border-warning' : 'bg-white text-text-secondary border border-border'"
+              class="min-h-9 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold shadow-sm transition cursor-pointer focus-visible:outline-2 focus-visible:outline-primary">
         <span>À traiter ({{ countParStatut('A_TRAITER') }})</span>
         <mat-icon *ngIf="nbNouvellesFactures > 0" class="!h-4 !w-4 !text-base" [ngClass]="filtreStatut === 'A_TRAITER' ? 'text-white' : 'text-amber-600'">fiber_new</mat-icon>
       </button>
       <button type="button" (click)="setFiltreStatut('EN_COURS_SR')"
-              [class]="filtreStatut === 'EN_COURS_SR' ? 'bg-blue-600 text-white' : 'bg-white text-slate-700 border border-slate-200'"
-              class="px-3 py-1.5 rounded-lg text-xs font-semibold shadow-sm transition cursor-pointer">
+              [class]="filtreStatut === 'EN_COURS_SR' ? 'bg-info text-white border border-info' : 'bg-white text-text-secondary border border-border'"
+              class="min-h-9 px-3 py-1.5 rounded-lg text-xs font-semibold shadow-sm transition cursor-pointer focus-visible:outline-2 focus-visible:outline-primary">
         En cours SR ({{ countParStatut('EN_COURS_SR') }})
       </button>
       <button type="button" (click)="setFiltreStatut('VALIDEE_SR')"
-              [class]="filtreStatut === 'VALIDEE_SR' ? 'bg-emerald-600 text-white' : 'bg-white text-slate-700 border border-slate-200'"
-              class="px-3 py-1.5 rounded-lg text-xs font-semibold shadow-sm transition cursor-pointer">
+              [class]="filtreStatut === 'VALIDEE_SR' ? 'bg-success text-white border border-success' : 'bg-white text-text-secondary border border-border'"
+              class="min-h-9 px-3 py-1.5 rounded-lg text-xs font-semibold shadow-sm transition cursor-pointer focus-visible:outline-2 focus-visible:outline-primary">
         Validées SR ({{ countParStatut('VALIDEE_SR') }})
       </button>
       <button type="button" (click)="setFiltreStatut('REJETEE_SR')"
-              [class]="filtreStatut === 'REJETEE_SR' ? 'bg-rose-600 text-white' : 'bg-white text-slate-700 border border-slate-200'"
-              class="px-3 py-1.5 rounded-lg text-xs font-semibold shadow-sm transition cursor-pointer">
+              [class]="filtreStatut === 'REJETEE_SR' ? 'bg-rose-700 text-white border border-rose-700' : 'bg-white text-text-secondary border border-border'"
+              class="min-h-9 px-3 py-1.5 rounded-lg text-xs font-semibold shadow-sm transition cursor-pointer focus-visible:outline-2 focus-visible:outline-primary">
         Rejetées SR ({{ countParStatut('REJETEE_SR') }})
       </button>
     </div>
@@ -107,86 +143,61 @@
     <div *ngIf="loading" class="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
       Chargement des factures affectées…
     </div>
-    <div *ngIf="!loading && facturesAffectees.length === 0" class="rounded-xl border border-slate-200 bg-white p-10 text-center">
+    <div *ngIf="!loading && facturesAffectees.length === 0" class="rounded-xl border border-border bg-card p-10 text-center">
       <mat-icon class="!w-10 !h-10 !text-[40px] text-slate-300">receipt_long</mat-icon>
-      <h3 class="mt-2 text-sm font-semibold text-slate-800">Aucune facture affectée trouvée</h3>
-      <p class="mt-1 text-xs text-slate-500">Les factures qui vous seront affectées apparaîtront directement ici.</p>
+      <h3 class="mt-2 text-sm font-semibold text-text-primary">{{ facturesAssignees.length ? 'Aucune facture ne correspond aux filtres' : 'Aucune facture affectée trouvée' }}</h3>
+      <p class="mt-1 text-xs text-text-secondary">{{ facturesAssignees.length ? 'Modifiez la période, le statut ou la recherche.' : 'Les factures qui vous sont affectées apparaîtront ici.' }}</p>
     </div>
 
-    <!-- Liste directe des factures affectées : un clic ouvre la vérification -->
-    <div *ngIf="!loading && facturesAffectees.length > 0" class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-      <div class="divide-y divide-slate-100">
-        <div *ngFor="let f of facturesAffectees; trackBy: trackById"
-             (click)="ouvrirFacture(f)"
-             (keydown.enter)="ouvrirFacture(f)"
-             (keydown.space)="$event.preventDefault(); ouvrirFacture(f)"
-             tabindex="0"
-             role="button"
-             [attr.aria-label]="'Vérifier la facture de ' + f.etablissementNom"
-             class="group flex w-full flex-wrap items-center justify-between gap-4 p-4 text-left transition hover:bg-emerald-50/60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
-
-          <div class="flex items-center gap-3 min-w-[240px] flex-1">
-            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 group-hover:bg-emerald-600 group-hover:text-white transition">
-              <mat-icon class="!text-xl !w-5 !h-5">receipt_long</mat-icon>
-            </span>
-            <div class="min-w-0">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="text-sm font-bold text-slate-900 group-hover:text-emerald-800 transition truncate">{{ f.etablissementNom }}</span>
-                <span *ngIf="estNouvelleFacture(f)"
-                      class="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800 animate-pulse motion-reduce:animate-none"
-                      matTooltip="Nouvelle facture à consulter">
-                  <mat-icon class="!h-3.5 !w-3.5 !text-sm">fiber_new</mat-icon>
-                  Nouveau
-                </span>
-                <span *ngIf="getRegimeCodeEffectif(f) as regCode" [class]="getRegimeBadgeClass(regCode)" class="rounded-full px-2 py-0.5 text-[10px] font-bold">
-                  {{ getRegimeLabel(regCode) }}
-                </span>
-                <span class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700">
-                  <mat-icon class="!h-3 !w-3 !text-xs text-slate-500">calendar_month</mat-icon>
-                  {{ getMoisLibelle(f.mois) }} {{ f.annee }}
-                </span>
-              </div>
-              <div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
-                <span>{{ libelleTypeEtablissement(f) }}</span>
-                <ng-container *ngIf="f.districtNom">
-                  <span class="text-slate-400">·</span>
-                  <span>{{ f.districtNom }}</span>
-                </ng-container>
-              </div>
-            </div>
-          </div>
-
-          <div class="flex flex-wrap items-center justify-between sm:justify-start gap-4 md:gap-6 text-xs w-full sm:w-auto">
-            <div>
-              <span class="text-slate-400 block text-[10px]">Patients</span>
-              <span class="font-semibold text-slate-700">{{ f.nombreBeneficiaires }} patient(s)</span>
-            </div>
-            <div>
-              <span class="text-slate-400 block text-[10px]">Montant Total</span>
-              <span class="font-bold text-slate-800 font-mono">{{ formatMontant(f.montantTotal) }}</span>
-            </div>
-            <div>
-              <span class="text-emerald-600 block text-[10px] font-medium">Part SEN-CSU</span>
-              <span class="font-bold text-emerald-700 font-mono">{{ formatMontant(f.montantSencsu) }}</span>
-            </div>
-            <div>
-              <app-status-badge [statut]="f.statut"></app-status-badge>
-            </div>
-          </div>
-
-          <div class="w-full sm:w-auto">
-            <button type="button"
-                    (click)="$event.stopPropagation(); ouvrirFacture(f)"
-                    [disabled]="factureDetailEnChargementId === f.id"
-                    class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-lg border border-emerald-200 text-xs font-semibold text-emerald-800 bg-white group-hover:bg-emerald-600 group-hover:text-white transition shadow-sm cursor-pointer">
-              <mat-icon class="!text-base !w-4 !h-4">{{ factureDetailEnChargementId === f.id ? 'sync' : 'fact_check' }}</mat-icon>
-              <span>{{ factureDetailEnChargementId === f.id ? 'Chargement…' : 'Vérifier' }}</span>
-            </button>
-          </div>
-
-        </div>
+    <!-- Tableau de factures aligné sur les listes régionales -->
+    <div *ngIf="!loading && facturesAffectees.length > 0" class="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+      <div class="flex items-center justify-between gap-3 border-b border-border-light bg-field px-4 py-3">
+        <span class="text-[13px] font-semibold text-text-primary">Factures affectées</span>
+        <span class="text-[12px] text-text-secondary">{{ facturesAffectees.length }} résultat(s)</span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[900px] text-left text-xs">
+          <thead class="border-b border-border-light bg-field text-[11px] font-bold uppercase tracking-wider text-text-secondary">
+            <tr>
+              <th class="px-4 py-3">N° facture</th><th class="px-4 py-3">Structure / District</th>
+              <th class="px-4 py-3">Régime · période</th><th class="px-4 py-3 text-right">Bénéficiaires</th>
+              <th class="px-4 py-3 text-right">Montant total</th><th class="px-4 py-3 text-right">Part SEN-CSU</th>
+              <th class="px-4 py-3">Statut</th><th class="px-4 py-3 text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-border-light text-text-primary">
+            <tr *ngFor="let f of facturesAffectees; trackBy: trackById" class="transition-colors hover:bg-primary-light/40">
+              <td class="px-4 py-3">
+                <div class="flex items-center gap-1.5 font-mono font-semibold">{{ f.numero }}
+                  <span *ngIf="estNouvelleFacture(f)" class="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800" matTooltip="Nouvelle facture à consulter">Nouveau</span>
+                </div>
+                <div class="mt-0.5 text-[11px] text-text-muted">{{ getMoisLibelle(f.mois) }} {{ f.annee }}</div>
+              </td>
+              <td class="px-4 py-3">
+                <div class="font-semibold">{{ f.etablissementNom }}</div>
+                <div class="mt-0.5 text-[11px] text-text-muted">{{ libelleTypeEtablissement(f) }}<span *ngIf="f.districtNom"> · {{ f.districtNom }}</span></div>
+              </td>
+              <td class="px-4 py-3">
+                <span *ngIf="getRegimeCodeEffectif(f) as regCode" [class]="getRegimeBadgeClass(regCode)" class="rounded-full px-2 py-0.5 text-[10px] font-bold">{{ getRegimeLabel(regCode) }}</span>
+              </td>
+              <td class="px-4 py-3 text-right tabular-nums">{{ f.nombreBeneficiaires }}</td>
+              <td class="px-4 py-3 text-right font-mono font-semibold tabular-nums">{{ formatMontant(f.montantTotal) }}</td>
+              <td class="px-4 py-3 text-right font-mono font-semibold tabular-nums text-primary">{{ formatMontant(f.montantSencsu) }}</td>
+              <td class="px-4 py-3"><app-status-badge [statut]="f.statut"></app-status-badge></td>
+              <td class="px-4 py-3 text-right">
+                <button type="button" (click)="ouvrirFacture(f)" [disabled]="factureDetailEnChargementId === f.id"
+                        class="bouton-principal pressable ml-auto !h-9 !px-3 !text-xs">
+                  <mat-icon>{{ factureDetailEnChargementId === f.id ? 'sync' : 'fact_check' }}</mat-icon>
+                  {{ factureDetailEnChargementId === f.id ? 'Chargement…' : 'Vérifier' }}
+                </button>
+              </td>
+            </tr>
+            <tr *ngIf="facturesAffectees.length === 0"><td colspan="8" class="px-4 py-10 text-center text-text-muted">Aucune facture ne correspond aux filtres sélectionnés.</td></tr>
+          </tbody>
+        </table>
       </div>
     </div>
+    </section>
   </div>
 
   <!-- ========================================== -->

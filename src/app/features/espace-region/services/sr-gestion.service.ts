@@ -75,6 +75,9 @@ export interface FactureAssigneeResume {
   controleurId?: string;
   controleurNom?: string;
   dateAssignation?: string;
+  receptionPhysiqueParId?: string;
+  receptionPhysiqueParNom?: string;
+  receptionPhysiqueLe?: string;
   /** Date et heure de la dernière saisie ou modification de la facture. */
   derniereSaisie?: string;
   commentaireRejet?: string;
@@ -585,6 +588,9 @@ export class SrGestionService {
             controleurId: fs.controleurId,
             controleurNom: fs.controleurNom,
             dateAssignation: fs.dateAssignation ? String(fs.dateAssignation) : undefined,
+            receptionPhysiqueParId: fs.receptionPhysiqueParId,
+            receptionPhysiqueParNom: fs.receptionPhysiqueParNom,
+            receptionPhysiqueLe: fs.receptionPhysiqueLe,
             derniereSaisie: fs.updatedAt || fs.createdAt,
             commentaireRejet: fs.commentaireRejet,
             factureOrigine: fs
@@ -619,6 +625,9 @@ export class SrGestionService {
             controleurId: fp.controleurId,
             controleurNom: fp.controleurNom,
             dateAssignation: fp.dateAssignation ? String(fp.dateAssignation) : undefined,
+            receptionPhysiqueParId: fp.receptionPhysiqueParId,
+            receptionPhysiqueParNom: fp.receptionPhysiqueParNom,
+            receptionPhysiqueLe: fp.receptionPhysiqueLe,
             derniereSaisie: fp.updatedAt || fp.createdAt,
             commentaireRejet: fp.commentaireRejet,
             factureOrigine: fp

@@ -33,6 +33,10 @@ export class FactureService {
     return this.api.get<Facture[]>('/factures', { params: queryParams, fresh: params?.fresh });
   }
 
+  marquerReceptionPhysique(id: string): Observable<Facture> {
+    return this.api.post<Facture>(`/factures/${id}/reception-physique`, {}).pipe(this.notify());
+  }
+
   /**
    * Identifiants + statuts des factures visibles, pour les badges de notification.
    * Charge utile minimale et sans overlay de chargement (rafraîchissement discret).

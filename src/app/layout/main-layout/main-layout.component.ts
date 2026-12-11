@@ -261,7 +261,8 @@ export class MainLayoutComponent implements OnInit {
   private buildTopNav(): NavItem[] {
     if (this.authService.isControleur()) {
       return [
-        { label: 'Espace Contrôleur', icon: 'fact_check', link: '/dashboard/espace-region', group: 'Contrôle' }
+        { label: 'Tableau de bord', icon: 'space_dashboard', link: '/dashboard/espace-region', group: 'Général' },
+        { label: 'Réception des factures physiques', icon: 'inventory_2', link: '/dashboard/espace-region/reception-physique', group: 'Facturation & Suivi' }
       ];
     }
     if (this.authService.isPharmacien()) {
@@ -277,6 +278,7 @@ export class MainLayoutComponent implements OnInit {
         { label: 'Tableau de bord', icon: 'space_dashboard', link: '/dashboard/espace-region/tableau-de-bord', group: 'Général' },
         { label: 'Factures structures', icon: 'local_hospital', link: '/dashboard/espace-region/factures-structures', statuts: statutsStructure(NOTIFIABLES_REGION), group: 'Facturation & Suivi' },
         { label: 'Factures pharmacies', icon: 'local_pharmacy', link: '/dashboard/espace-region/factures-pharmacies', statuts: NOTIFIABLES_REGION, group: 'Facturation & Suivi' },
+        { label: 'Réception des factures physiques', icon: 'inventory_2', link: '/dashboard/espace-region/reception-physique', group: 'Facturation & Suivi' },
         { label: 'Prestataires', tooltip: 'Enregistrement prestataires', icon: 'app_registration', link: '/dashboard/espace-region/enregistrement-prestataires', group: 'Facturation & Suivi' },
         { label: 'Suivi traitement', tooltip: 'Suivi du traitement', icon: 'assignment_ind', link: '/dashboard/espace-region/suivi-traitement', group: 'Facturation & Suivi' },
         { label: 'Suivi BCSU', icon: 'account_balance', link: '/dashboard/espace-region/suivi-bcsu', group: 'Facturation & Suivi' },
