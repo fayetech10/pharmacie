@@ -2,6 +2,9 @@
 
   <app-page-header>
     <div page-header-title>
+      <p *ngIf="districtImpose" class="!m-0 text-[12px] font-semibold uppercase tracking-wider text-primary">
+        District sanitaire<span *ngIf="districtNom"> · {{ districtNom }}</span>
+      </p>
       <h1>Consolidation district</h1>
     </div>
     <div class="page-head-actions flex items-center gap-2" page-header-actions>

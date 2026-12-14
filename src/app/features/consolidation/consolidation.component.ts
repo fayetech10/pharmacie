@@ -50,6 +50,7 @@ export class ConsolidationComponent implements OnInit {
 
   /** Un compte de district ne choisit rien : son périmètre est celui de son compte. */
   districtImpose = false;
+  districtNom = '';
 
   filtres: FiltresConsolidation = {
     mois: new Date().getMonth() + 1,
@@ -78,6 +79,7 @@ export class ConsolidationComponent implements OnInit {
     // présélectionnait le premier district de la liste — refusé par le serveur, écran vide.
     this.districtImpose = !this.auth.isAdmin()
       && !this.auth.isServiceCentral() && !this.auth.isServiceRegional();
+    this.districtNom = this.auth.getCurrentUser()?.districtNom || '';
 
     if (this.districtImpose) {
       this.filtres.districtId = districtCompte;
