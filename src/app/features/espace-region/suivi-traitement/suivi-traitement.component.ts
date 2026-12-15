@@ -6,7 +6,7 @@ import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
-import { combineLatest, forkJoin, from } from 'rxjs';
+import { combineLatest, forkJoin, from, Observable } from 'rxjs';
 import { concatMap, take, toArray } from 'rxjs/operators';
 import { SrGestionService, ControleurSR, FactureAssigneeResume } from '../services/sr-gestion.service';
 import { PatientLigne, PrestationLigne } from '../suivi-enregistrement/suivi-enregistrement.component';
@@ -206,7 +206,7 @@ export class SuiviTraitementComponent implements OnInit {
     if (!this.factureAReassigner || !this.nouveauControleurId || this.reassignationEnCours) return;
     this.reassignationEnCours = true;
     const facture = this.factureAReassigner;
-    const reassignation$ = facture.typeEtablissement === 'STRUCTURE'
+    const reassignation$: Observable<unknown> = facture.typeEtablissement === 'STRUCTURE'
       ? this.structureService.reassignerControleur(facture.id, this.nouveauControleurId)
       : this.factureService.reassignerControleur(facture.id, this.nouveauControleurId);
 
