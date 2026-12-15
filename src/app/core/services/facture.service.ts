@@ -98,6 +98,10 @@ export class FactureService {
     return this.api.post<Facture>(`/factures/${id}/assigner-automatiquement`, {}).pipe(this.notify());
   }
 
+  reassignerControleur(id: string, controleurId: string): Observable<Facture> {
+    return this.api.post<Facture>(`/factures/${id}/reassigner-controleur`, { controleurId }).pipe(this.notify());
+  }
+
   valider(id: string, req?: ValidationRequest): Observable<Facture> {
     return this.api.post<Facture>(`/factures/${id}/valider`, req || {}).pipe(this.notify());
   }

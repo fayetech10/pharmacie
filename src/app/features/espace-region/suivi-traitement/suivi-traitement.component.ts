@@ -53,6 +53,7 @@ export class SuiviTraitementComponent implements OnInit {
   afficherModalReassigner = false;
   factureAReassigner: FactureAssigneeResume | null = null;
   nouveauControleurId = '';
+  reassignationEnCours = false;
 
   loading = false;
   private requeteDonnees = 0;
@@ -202,11 +203,26 @@ export class SuiviTraitementComponent implements OnInit {
   }
 
   confirmerReassignation(): void {
-    if (!this.factureAReassigner || !this.nouveauControleurId) return;
-    this.srService.reassignerFacture(this.factureAReassigner.id, this.nouveauControleurId);
-    this.snackBar.open('Facture réassignée avec succès au nouveau contrôleur !', 'OK', { duration: 3000 });
-    this.afficherModalReassigner = false;
-    this.chargerDonnees();
+    if (!this.factureAReassigner || !this.nouveauControleurId || this.reassignationEnCours) return;
+    this.reassignationEnCours = true;
+    const facture = this.factureAReassigner;
+    const reassignation$ = facture.typeEtablissement === 'STRUCTURE'
+      ? this.structureService.reassignerControleur(facture.id, this.nouveauControleurId)
+      : this.factureService.reassignerControleur(facture.id, this.nouveauControleurId);
+
+    reassignation$.subscribe({
+      next: () => {
+        this.reassignationEnCours = false;
+        this.snackBar.open('Facture réassignée avec succès au nouveau contrôleur !', 'OK', { duration: 3000 });
+        this.afficherModalReassigner = false;
+        this.chargerDonnees();
+      },
+      error: err => {
+        this.reassignationEnCours = false;
+        const message = err?.error?.message || 'La réassignation de la facture a échoué.';
+        this.snackBar.open(message, 'Fermer', { duration: 5000 });
+      }
+    });
   }
 
   repartirEquitablement(): void {

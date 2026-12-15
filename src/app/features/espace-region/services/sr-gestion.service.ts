@@ -371,7 +371,6 @@ export class SrGestionService {
     statut?: string;
     controleurId?: string;
     controleurNom?: string;
-    reassigneManuellement?: boolean;
     dateAssignation?: string;
     commentaireRejet?: string;
     lignesRejetees?: Record<string, string>;
@@ -400,20 +399,7 @@ export class SrGestionService {
     localStorage.setItem(this.STORAGE_FACTURES_STATE_KEY, JSON.stringify(state));
   }
 
-  reassignerFacture(factureId: string, controleurId: string): void {
-    const state = this.getFacturesState();
-    const ctrl = this.getControleurs().find(c => c.id === controleurId);
-    if (!ctrl) return;
 
-    state[factureId] = {
-      ...(state[factureId] || {}),
-      controleurId: ctrl.id,
-      controleurNom: `${ctrl.prenom} ${ctrl.nom}`,
-      reassigneManuellement: true,
-      dateAssignation: new Date().toISOString()
-    };
-    this.setFacturesState(state);
-  }
 
   changerStatutFacture(
     factureId: string,

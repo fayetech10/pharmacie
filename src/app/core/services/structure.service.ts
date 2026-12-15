@@ -218,6 +218,10 @@ export class StructureService {
   assignerFactureAutomatiquement(id: string): Observable<FactureStructure> {
     return this.api.post<FactureStructure>(`/factures-structure/${id}/assigner-automatiquement`, {});
   }
+  reassignerControleur(id: string, controleurId: string): Observable<FactureStructure> {
+    return this.api.post<FactureStructure>(`/factures-structure/${id}/reassigner-controleur`, { controleurId })
+      .pipe(tap(() => this.factureEvents.notifyChanged()));
+  }
   /** Service Régional : rejette une facture reçue (ENVOYEE → REJETEE_SR), motif obligatoire. */
   /** Service Régional : transmission au niveau central (VALIDEE_SR → ENVOYEE_NC). */
   transmettreAuCentral(id: string): Observable<FactureStructure> {
