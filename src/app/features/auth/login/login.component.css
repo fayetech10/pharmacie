@@ -11,36 +11,132 @@
   flex-direction: column;
   justify-content: center;
   padding: clamp(28px, 5vw, 64px);
-  background: var(--ink);
+  background: radial-gradient(circle at 50% 44%, #12332A 0%, var(--ink) 58%, var(--ink-deep) 100%);
   color: #fff;
+  overflow: hidden;
 }
-.sidebar-showcase { width: min(100%, 520px); margin: auto; }
-.logos-orbit { display: flex; align-items: center; gap: 16px; margin-bottom: 28px; }
-.orbit-track,
-.logo-node-ring { display: none; }
-.orbit-arm { width: 56px; height: 56px; }
-.orbit-arm .logo-node {
+.sidebar-showcase {
   display: flex;
-  width: 56px;
-  height: 56px;
+  width: min(100%, 460px);
+  flex-direction: column;
+  align-items: center;
+  margin: auto;
+  text-align: center;
+}
+.logos-orbit {
+  --radius: 112px;
+  position: relative;
+  width: 300px;
+  height: 300px;
+  margin: 0 auto 32px;
+}
+.orbit-glow {
+  position: absolute;
+  inset: 28px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(110, 231, 183, 0.2) 0%, rgba(16, 185, 129, 0.08) 42%, transparent 72%);
+  pointer-events: none;
+}
+.orbit-track {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.orbit-track-outer {
+  width: calc(var(--radius) * 2);
+  height: calc(var(--radius) * 2);
+  border: 1px solid rgba(167, 243, 208, 0.26);
+  box-shadow: 0 0 28px rgba(16, 185, 129, 0.14);
+  animation: orbitRingSpin 36s linear infinite;
+}
+.orbit-track-outer::before,
+.orbit-track-outer::after {
+  content: '';
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #A7F3D0;
+  box-shadow: 0 0 10px rgba(167, 243, 208, 0.85);
+}
+.orbit-track-outer::before { top: -3px; left: 50%; transform: translateX(-50%); }
+.orbit-track-outer::after { bottom: -3px; left: 50%; transform: translateX(-50%); }
+.orbit-track-inner {
+  width: 136px;
+  height: 136px;
+  border: 1px dashed rgba(167, 243, 208, 0.22);
+  animation: orbitRingSpin 42s linear infinite reverse;
+}
+.orbit-core {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ECFDF5 0%, #34D399 55%, rgba(5, 150, 105, 0) 100%);
+  box-shadow: 0 0 24px rgba(110, 231, 183, 0.75);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.orbit-arm {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  transform: rotate(var(--angle)) translateX(var(--radius)) rotate(calc(-1 * var(--angle)));
+  animation: orbitNode 20s linear infinite;
+  will-change: transform;
+}
+.orbit-arm-1 { --angle: 270deg; }
+.orbit-arm-2 { --angle: 30deg; }
+.orbit-arm-3 { --angle: 150deg; }
+.orbit-arm .logo-node {
+  position: relative;
+  display: flex;
+  width: 72px;
+  height: 72px;
+  margin: -36px 0 0 -36px;
   align-items: center;
   justify-content: center;
-  padding: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: var(--radius);
+  padding: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 50%;
   background: #fff;
+  box-shadow: 0 10px 26px rgba(4, 20, 15, 0.4), 0 0 18px rgba(110, 231, 183, 0.22);
 }
-.orbit-arm .logo-node img { width: 100%; height: 100%; object-fit: contain; }
+.logo-node-ring {
+  position: absolute;
+  inset: -6px;
+  border: 1px solid rgba(167, 243, 208, 0.35);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.orbit-arm .logo-node img { width: 100%; height: 100%; object-fit: contain; display: block; }
+@keyframes orbitNode {
+  from {
+    transform: rotate(var(--angle)) translateX(var(--radius)) rotate(calc(-1 * var(--angle)));
+  }
+  to {
+    transform: rotate(calc(var(--angle) + 360deg)) translateX(var(--radius)) rotate(calc(-1 * (var(--angle) + 360deg)));
+  }
+}
+@keyframes orbitRingSpin {
+  from { transform: translate(-50%, -50%) rotate(0deg); }
+  to   { transform: translate(-50%, -50%) rotate(360deg); }
+}
 .showcase-title {
-  max-width: 14ch;
   margin: 0;
   color: #fff;
-  font-size: clamp(24px, 3vw, 32px);
+  font-size: clamp(24px, 2.8vw, 32px);
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: -0.02em;
 }
-.showcase-description { margin: 12px 0 0; color: #D2E2DB; font-size: 15px; line-height: 1.6; }
 
 .login-main { display: flex; flex: 1.15 1 0; align-items: center; justify-content: center; padding: 40px 24px; }
 .form-container { display: flex; width: 100%; max-width: 400px; flex-direction: column; gap: 28px; }
@@ -142,4 +238,7 @@
 @media (prefers-reduced-motion: reduce) {
   .input-wrapper,
   .btn-submit { transition: none; }
+  .orbit-arm,
+  .orbit-track-outer,
+  .orbit-track-inner { animation: none; }
 }
