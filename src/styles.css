@@ -1989,3 +1989,29 @@ button, a { transition: color var(--transition), background-color var(--transiti
   flex-shrink: 0;
   transition: background 0.15s ease;
 }
+/* Sur iOS, laisser le document défiler normalement évite le rognage du contenu
+   des longues fiches lors du défilement. Les tableaux gardent leur défilement propre. */
+@supports (-webkit-touch-callout: none) {
+  @media (max-width: 767.98px) {
+    html:has(app-espace-poste),
+    body:has(app-espace-poste),
+    .app-layout:has(app-espace-poste),
+    .main-content-wrapper:has(app-espace-poste) {
+      overflow-x: visible !important;
+    }
+
+    app-espace-poste .fade-in,
+    app-espace-poste .facturation-saisie {
+      animation: none;
+    }
+
+    app-espace-poste .facturation-saisie {
+      overflow: visible;
+    }
+
+    app-espace-poste .facturation-saisie input,
+    app-espace-poste .facturation-saisie label {
+      min-width: 0;
+    }
+  }
+}
