@@ -186,61 +186,61 @@ interface PieceAutre {
          MODALE LIGHTBOX AVEC ZOOM ET PAN
          ============================================================ -->
     <div *ngIf="lightbox.ouvert"
-         class="fixed inset-0 z-[3000] bg-slate-950/95 backdrop-blur-md flex flex-col select-none overflow-hidden"
+         class="fixed inset-0 z-[3000] bg-slate-950/95 backdrop-blur-md flex flex-col select-none overflow-hidden overscroll-contain"
          (click)="fermerLightbox()"
          (wheel)="onWheel($event)"
          (mousemove)="onDrag($event)"
          (mouseup)="stopDrag()">
 
-      <!-- Barre d'outils supérieure -->
-      <div class="h-14 px-4 bg-black/40 border-b border-white/10 flex items-center justify-between gap-3 text-white shrink-0"
+      <!-- Barre d'outils supérieure (deux rangées sur petit écran pour éviter tout débordement) -->
+      <div class="pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] pt-[max(0.5rem,env(safe-area-inset-top,0px))] pb-2 bg-black/40 border-b border-white/10 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 text-white shrink-0"
            (click)="$event.stopPropagation()">
         <!-- Titre -->
-        <div class="flex items-center gap-2 min-w-0">
-          <button type="button" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors"
+        <div class="flex items-center gap-2 min-w-0 flex-1 sm:flex-initial">
+          <button type="button" class="w-11 h-11 sm:w-9 sm:h-9 shrink-0 rounded-lg bg-white/10 hover:bg-white/20 active:bg-white/25 flex items-center justify-center text-white border-0 cursor-pointer transition-colors"
                   (click)="fermerLightbox()" aria-label="Fermer">
             <mat-icon class="!text-lg !w-5 !h-5">arrow_back</mat-icon>
           </button>
-          <span class="font-bold text-[14.5px] truncate max-w-[200px] sm:max-w-md">{{ lightbox.titre }}</span>
+          <span class="font-bold text-[14.5px] truncate sm:max-w-md">{{ lightbox.titre }}</span>
         </div>
 
-        <!-- Contrôles de zoom -->
-        <div class="flex items-center gap-1.5 bg-white/10 rounded-xl p-1 border border-white/10">
-          <button type="button" (click)="zoomer(-0.25)" class="w-8 h-8 rounded-lg hover:bg-white/15 flex items-center justify-center text-white transition-colors"
-                  title="Zoom arrière (-)">
-            <mat-icon class="!text-lg !w-5 !h-5">remove</mat-icon>
-          </button>
-          <span class="w-14 text-center text-[12px] font-mono font-bold">{{ Math.round(lightbox.zoom * 100) }}%</span>
-          <button type="button" (click)="zoomer(0.25)" class="w-8 h-8 rounded-lg hover:bg-white/15 flex items-center justify-center text-white transition-colors"
-                  title="Zoom avant (+)">
-            <mat-icon class="!text-lg !w-5 !h-5">add</mat-icon>
-          </button>
-          <button type="button" (click)="reinitialiserZoom()" class="w-8 h-8 rounded-lg hover:bg-white/15 flex items-center justify-center text-white transition-colors"
-                  title="Réinitialiser le zoom (0)">
-            <mat-icon class="!text-lg !w-5 !h-5">restart_alt</mat-icon>
-          </button>
-          <button type="button" (click)="tourner()" class="w-8 h-8 rounded-lg hover:bg-white/15 flex items-center justify-center text-white transition-colors"
-                  title="Pivoter de 90°">
-            <mat-icon class="!text-lg !w-5 !h-5">rotate_right</mat-icon>
-          </button>
-        </div>
-
-        <!-- Actions droites -->
-        <div class="flex items-center gap-2 shrink-0">
+        <!-- Actions droites (placées en haut à droite sur mobile via order-2) -->
+        <div class="flex items-center gap-2 shrink-0 order-2 sm:order-3">
           <button type="button" class="btn btn-sm border-0 bg-white/15 text-white hover:bg-white/25 hidden sm:inline-flex"
                   (click)="telechargerImage()" title="Télécharger cette photo">
             <mat-icon class="!text-base !w-4 !h-4">download</mat-icon>
             Télécharger
           </button>
-          <button type="button" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors"
+          <button type="button" class="w-11 h-11 sm:w-9 sm:h-9 shrink-0 rounded-lg bg-white/10 hover:bg-white/20 active:bg-white/25 flex items-center justify-center text-white border-0 cursor-pointer transition-colors"
                   (click)="fermerLightbox()" aria-label="Fermer">
             <mat-icon class="!text-lg !w-5 !h-5">close</mat-icon>
+          </button>
+        </div>
+
+        <!-- Contrôles de zoom (rangée centrée sous le titre sur mobile) -->
+        <div class="w-full sm:w-auto order-3 sm:order-2 flex items-center justify-center gap-1 bg-white/10 rounded-xl p-1 border border-white/10">
+          <button type="button" (click)="zoomer(-0.25)" class="w-11 h-10 sm:w-9 sm:h-9 rounded-lg hover:bg-white/15 active:bg-white/25 flex items-center justify-center text-white border-0 bg-transparent cursor-pointer transition-colors"
+                  aria-label="Zoom arrière" title="Zoom arrière (-)">
+            <mat-icon class="!text-lg !w-5 !h-5">remove</mat-icon>
+          </button>
+          <span class="min-w-[3.25rem] text-center text-[12px] font-mono font-bold">{{ Math.round(lightbox.zoom * 100) }}%</span>
+          <button type="button" (click)="zoomer(0.25)" class="w-11 h-10 sm:w-9 sm:h-9 rounded-lg hover:bg-white/15 active:bg-white/25 flex items-center justify-center text-white border-0 bg-transparent cursor-pointer transition-colors"
+                  aria-label="Zoom avant" title="Zoom avant (+)">
+            <mat-icon class="!text-lg !w-5 !h-5">add</mat-icon>
+          </button>
+          <button type="button" (click)="reinitialiserZoom()" class="w-11 h-10 sm:w-9 sm:h-9 rounded-lg hover:bg-white/15 active:bg-white/25 flex items-center justify-center text-white border-0 bg-transparent cursor-pointer transition-colors"
+                  aria-label="Réinitialiser le zoom" title="Réinitialiser le zoom (0)">
+            <mat-icon class="!text-lg !w-5 !h-5">restart_alt</mat-icon>
+          </button>
+          <button type="button" (click)="tourner()" class="w-11 h-10 sm:w-9 sm:h-9 rounded-lg hover:bg-white/15 active:bg-white/25 flex items-center justify-center text-white border-0 bg-transparent cursor-pointer transition-colors"
+                  aria-label="Pivoter de 90°" title="Pivoter de 90°">
+            <mat-icon class="!text-lg !w-5 !h-5">rotate_right</mat-icon>
           </button>
         </div>
       </div>
 
       <!-- Zone de visualisation -->
-      <div class="flex-1 relative flex items-center justify-center overflow-hidden p-4"
+      <div class="flex-1 relative flex items-center justify-center overflow-hidden p-4 touch-none overscroll-contain"
            [class.cursor-grab]="lightbox.zoom > 1 && !lightbox.isDragging"
            [class.cursor-grabbing]="lightbox.isDragging">
         <img [src]="lightbox.image"
@@ -250,15 +250,19 @@ interface PieceAutre {
              (touchmove)="onTouchMove($event)"
              (touchend)="stopDrag()"
              (click)="$event.stopPropagation()"
-             class="max-w-[92vw] max-h-[80vh] object-contain transition-transform duration-75 ease-out shadow-2xl"
+             class="max-w-[92vw] max-h-[75dvh] sm:max-h-[80dvh] object-contain transition-transform duration-75 ease-out shadow-2xl touch-none"
              [style.transform]="'translate(' + lightbox.panX + 'px, ' + lightbox.panY + 'px) scale(' + lightbox.zoom + ') rotate(' + lightbox.rotation + 'deg)'">
       </div>
 
       <!-- Barre d'aide discrète en bas -->
-      <div class="h-9 px-4 bg-black/50 border-t border-white/10 flex items-center justify-between text-[11.5px] text-white/60 shrink-0">
-        <span class="flex items-center gap-1.5">
+      <div class="min-h-[36px] px-4 py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom,0px))] bg-black/50 border-t border-white/10 flex items-center justify-between text-[11.5px] text-white/60 shrink-0">
+        <span class="hidden sm:flex items-center gap-1.5">
           <mat-icon class="!text-[14px] !w-3.5 !h-3.5 text-white/50">mouse</mat-icon>
           Molette pour zoomer • Glisser pour déplacer
+        </span>
+        <span class="sm:hidden flex items-center gap-1.5">
+          <mat-icon class="!text-[14px] !w-3.5 !h-3.5 text-white/50">touch_app</mat-icon>
+          Utilisez + / - pour zoomer • Glisser pour déplacer
         </span>
         <span class="hidden sm:inline">Raccourcis : + / - pour zoomer • 0 pour réinitialiser • Échap pour fermer</span>
       </div>
@@ -576,7 +580,7 @@ export class DossierPatientContenuComponent implements OnChanges, OnDestroy {
     link.download = `${this.lightbox.titre.toLowerCase().replace(/[^a-z0-9]/gi, '_')}.jpg`;
     document.body.appendChild(link);
     link.click();
-    document.body.removeChild(link);
+    setTimeout(() => document.body.removeChild(link), 1000);
   }
 
   telechargerFeuillePdf() {

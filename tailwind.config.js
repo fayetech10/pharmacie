@@ -4,6 +4,8 @@ module.exports = {
   // Reset/normalize déjà fourni par le reset maison (styles.css) + Angular Material.
   // On désactive le preflight de Tailwind pour éviter tout conflit visuel.
   corePlugins: { preflight: false },
+  // Sur écran tactile (iPhone), les styles hover: ne doivent pas rester bloqués après un appui.
+  future: { hoverOnlyWhenSupported: true },
   theme: {
     extend: {
       // Les couleurs pointent sur les variables :root (styles.css) =

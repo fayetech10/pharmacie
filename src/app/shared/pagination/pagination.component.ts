@@ -38,19 +38,19 @@ import { pageEffective } from './paginer.pipe';
         </label>
 
         <div class="flex items-center gap-1">
-          <button type="button" class="w-8 h-8 inline-flex items-center justify-center rounded-lg border-0 bg-transparent cursor-pointer text-text-secondary hover:bg-border-light disabled:opacity-40 disabled:cursor-default disabled:hover:bg-transparent"
+          <button type="button" class="w-11 h-11 sm:w-8 sm:h-8 inline-flex items-center justify-center rounded-lg border-0 bg-transparent cursor-pointer text-text-secondary hover:bg-border-light disabled:opacity-40 disabled:cursor-default disabled:hover:bg-transparent"
                   [disabled]="pageCourante === 0" (click)="aller(pageCourante - 1)" aria-label="Page précédente">
             <mat-icon class="!text-[20px] !w-5 !h-5">chevron_left</mat-icon>
           </button>
           <ng-container *ngFor="let p of pagesAffichees">
             <span *ngIf="p === null" class="w-6 text-center text-text-muted select-none">…</span>
             <button *ngIf="p !== null" type="button"
-                    class="min-w-[2rem] h-8 px-2 inline-flex items-center justify-center rounded-lg border-0 cursor-pointer tabular-nums text-[13px] font-semibold"
+                    class="min-w-[2.75rem] h-11 sm:min-w-[2rem] sm:h-8 px-2 inline-flex items-center justify-center rounded-lg border-0 cursor-pointer tabular-nums text-[13px] font-semibold"
                     [ngClass]="p === pageCourante ? 'bg-primary text-white' : 'bg-transparent text-text-secondary hover:bg-border-light'"
                     [attr.aria-current]="p === pageCourante ? 'page' : null"
                     (click)="aller(p)">{{ p + 1 }}</button>
           </ng-container>
-          <button type="button" class="w-8 h-8 inline-flex items-center justify-center rounded-lg border-0 bg-transparent cursor-pointer text-text-secondary hover:bg-border-light disabled:opacity-40 disabled:cursor-default disabled:hover:bg-transparent"
+          <button type="button" class="w-11 h-11 sm:w-8 sm:h-8 inline-flex items-center justify-center rounded-lg border-0 bg-transparent cursor-pointer text-text-secondary hover:bg-border-light disabled:opacity-40 disabled:cursor-default disabled:hover:bg-transparent"
                   [disabled]="pageCourante >= nombrePages - 1" (click)="aller(pageCourante + 1)" aria-label="Page suivante">
             <mat-icon class="!text-[20px] !w-5 !h-5">chevron_right</mat-icon>
           </button>

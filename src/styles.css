@@ -140,6 +140,16 @@ html {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Pas de délai au clic ni de sélection de texte au appui long sur les contrôles. */
+button, a, [role="button"], [role="tab"] {
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+button, [role="button"], [role="tab"] {
+  -webkit-touch-callout: none;
+}
+
 /* Un mot trop long (n° de facture, e-mail, nom de fichier) passe à la ligne au lieu
    d'élargir la page. */
 body { overflow-wrap: break-word; }
@@ -215,11 +225,13 @@ textarea {
   transition: background-color var(--transition), box-shadow var(--transition);
 }
 
-/* Survol : fond légèrement plus soutenu (hors focus). */
-input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='color']):not([type='submit']):not([type='button']):not([type='reset']):not([type='image']):not([type='hidden']):hover:not(:focus),
-select:hover:not(:focus),
-textarea:hover:not(:focus) {
-  background-color: var(--field-fill-hover) !important;
+/* Survol : fond légèrement plus soutenu (hors focus), uniquement avec un pointeur précis. */
+@media (hover: hover) and (pointer: fine) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='color']):not([type='submit']):not([type='button']):not([type='reset']):not([type='image']):not([type='hidden']):hover:not(:focus),
+  select:hover:not(:focus),
+  textarea:hover:not(:focus) {
+    background-color: var(--field-fill-hover) !important;
+  }
 }
 
 /* Focus : repère net et accessible (WCAG 2.4.7) */
@@ -402,39 +414,37 @@ input[readonly], textarea[readonly] {
 
   /* Aplat franc : ni ombre portée, ni biseau interne. */
   .btn-primary { @apply bg-primary text-white; }
-  .btn-primary:hover:not(:disabled) {
-    @apply bg-primary-hover;
-    box-shadow: 0 0 0 2px var(--primary-200);
-  }
-
   .btn-outline { @apply bg-white text-primary-dark border-border; }
-  .btn-outline:hover:not(:disabled) { @apply border-primary text-primary bg-primary-light; }
-
   .btn-ghost { @apply bg-transparent text-text-secondary; }
-  .btn-ghost:hover:not(:disabled) { @apply bg-border-light text-text-primary; }
-
   .btn-danger { @apply bg-warn text-white; }
-  .btn-danger:hover:not(:disabled) { @apply bg-[#DC2626]; }
-
   .btn-warning { @apply bg-[#EA580C] text-white; }
-  .btn-warning:hover:not(:disabled) { @apply bg-[#C2410C]; }
-
   .btn-teal { @apply bg-accent text-white; }
-  .btn-teal:hover:not(:disabled) { @apply bg-primary-dark; }
 
   /* Boutons d'action (icônes en table / cartes) */
   .action-group { @apply inline-flex gap-1.5; }
   .action-btn {
     @apply inline-flex items-center justify-center w-8 h-8 rounded-lg border-0 bg-transparent text-text-secondary cursor-pointer no-underline transition-all duration-150;
   }
-  .action-btn:hover { @apply bg-primary-light text-primary; }
   .action-btn.primary { @apply text-primary; }
-  .action-btn.primary:hover { @apply bg-primary-light text-primary; }
-  .action-btn.success:hover { @apply bg-success-light text-success; }
-  .action-btn.danger:hover { @apply bg-warn-light text-warn; }
   .action-btn mat-icon { font-size: 18px; width: 18px; height: 18px; }
   /* Action en cours : bouton inerte, sans l'effet de survol qui laisserait croire le contraire. */
   .action-btn:disabled { @apply opacity-40 cursor-not-allowed pointer-events-none; }
+
+  @media (hover: hover) and (pointer: fine) {
+    .btn-primary:hover:not(:disabled) {
+      @apply bg-primary-hover;
+      box-shadow: 0 0 0 2px var(--primary-200);
+    }
+    .btn-outline:hover:not(:disabled) { @apply border-primary text-primary bg-primary-light; }
+    .btn-ghost:hover:not(:disabled) { @apply bg-border-light text-text-primary; }
+    .btn-danger:hover:not(:disabled) { @apply bg-[#DC2626]; }
+    .btn-warning:hover:not(:disabled) { @apply bg-[#C2410C]; }
+    .btn-teal:hover:not(:disabled) { @apply bg-primary-dark; }
+    .action-btn:hover { @apply bg-primary-light text-primary; }
+    .action-btn.primary:hover { @apply bg-primary-light text-primary; }
+    .action-btn.success:hover { @apply bg-success-light text-success; }
+    .action-btn.danger:hover { @apply bg-warn-light text-warn; }
+  }
 }
 
 /* ============================================================
@@ -754,7 +764,7 @@ button.crumb:hover { background: var(--border-light); color: var(--text-primary)
 /* flex:1 + min-height:0 : indispensable pour que ce conteneur défile au lieu de pousser
    le pied hors de la carte. Sans min-height:0, un flex-item refuse de rétrécir sous la
    taille de son contenu → débordement puis troncature. */
-.modal-body { padding: var(--sp-6); overflow-y: auto; flex: 1 1 auto; min-height: 0; }
+.modal-body { padding: var(--sp-6); overflow-y: auto; overscroll-behavior: contain; flex: 1 1 auto; min-height: 0; }
 .modal-footer {
   padding: var(--sp-4) var(--sp-6);
   border-top: 1px solid var(--border);
@@ -776,8 +786,10 @@ button.crumb:hover { background: var(--border-light); color: var(--text-primary)
   .form-grid { grid-template-columns: 1fr; }
   .span-2 { grid-column: span 1; }
   .form-row { flex-direction: column; gap: 0; }
-  .modal-overlay { padding: var(--sp-2); align-items: flex-end; }
-  .modal-card { max-height: 94vh; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+  .modal-overlay { padding: max(var(--sp-2), env(safe-area-inset-top, 0px)) var(--sp-2) 0; align-items: flex-end; }
+  .modal-card { max-height: 94dvh; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+  .modal-footer { padding-bottom: calc(var(--sp-4) + env(safe-area-inset-bottom, 0px)); }
+  .modal-card:not(:has(.modal-body)) { padding-bottom: env(safe-area-inset-bottom, 0px); }
   .modal-footer .btn { flex: 1; }
 }
 
@@ -988,8 +1000,11 @@ mat-icon.inline-ic {
 @media (max-width: 767.98px) {
   .modal-card, .modal-pointage {
     max-height: 90dvh;
-    overflow-y: auto;
     overscroll-behavior: contain;
+  }
+  .modal-pointage,
+  .modal-card:not(:has(.modal-body)) {
+    overflow-y: auto;
   }
 }
 
@@ -1969,14 +1984,16 @@ button, a { transition: color var(--transition), background-color var(--transiti
   width: 100%;
 }
 
-.poste-action-card:hover {
-  box-shadow: var(--shadow-md);
-  border-color: var(--border-strong);
-}
+@media (hover: hover) and (pointer: fine) {
+  .poste-action-card:hover {
+    box-shadow: var(--shadow-md);
+    border-color: var(--border-strong);
+  }
 
-.poste-action-card--primary:hover {
-  border-color: var(--primary-200);
-  background: var(--primary-light);
+  .poste-action-card--primary:hover {
+    border-color: var(--primary-200);
+    background: var(--primary-light);
+  }
 }
 
 .poste-action-card__icon {
@@ -1989,15 +2006,15 @@ button, a { transition: color var(--transition), background-color var(--transiti
   flex-shrink: 0;
   transition: background 0.15s ease;
 }
-/* Sur iOS, laisser le document défiler normalement évite le rognage du contenu
-   des longues fiches lors du défilement. Les tableaux gardent leur défilement propre. */
+/* Sur iOS, garder `overflow-x: clip` (jamais `visible` qui laisse la page déborder et
+   dézoomer sur iPhone) : `clip` empêche tout scroll horizontal sans bloquer `sticky`. */
 @supports (-webkit-touch-callout: none) {
   @media (max-width: 767.98px) {
     html:has(app-espace-poste),
     body:has(app-espace-poste),
     .app-layout:has(app-espace-poste),
     .main-content-wrapper:has(app-espace-poste) {
-      overflow-x: visible !important;
+      overflow-x: clip !important;
     }
 
     app-espace-poste .fade-in,

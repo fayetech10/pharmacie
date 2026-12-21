@@ -143,17 +143,20 @@
 
     <!-- Cartes mobiles -->
     <div class="m-cards">
-      <div class="m-card" *ngFor="let l of lignes" [class.cursor-pointer]="!!l.facture"
-           (click)="l.facture && consulter(l.facture)" role="button" tabindex="0">
-        <div class="m-card-top">
-          <span class="m-title">{{ l.libelle }}</span>
+      <div class="m-card" *ngFor="let l of lignes" [class.clickable]="!!l.facture" [class.cursor-pointer]="!!l.facture"
+           (click)="l.facture && consulter(l.facture)">
+        <div class="m-card-top items-center">
+          <span class="m-title min-w-0 flex-1">{{ l.libelle }}</span>
           <ng-container *ngIf="l.facture as f">
-            <app-status-badge [statut]="f.statut"></app-status-badge>
             <ng-container *ngTemplateOutlet="boutonActions; context: { $implicit: f }"></ng-container>
           </ng-container>
-          <span *ngIf="!l.facture" class="text-[12.5px] italic text-text-muted">Aucune facture</span>
+          <span *ngIf="!l.facture" class="text-[12.5px] italic text-text-muted shrink-0">Aucune facture</span>
         </div>
         <ng-container *ngIf="l.facture as f">
+          <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+            <app-status-badge [statut]="f.statut"></app-status-badge>
+            <app-status-badge *ngIf="f.etape" famille="etape" [statut]="f.etape"></app-status-badge>
+          </div>
           <div class="m-row">
             <span>{{ patients(f) }} patient(s)</span>
             <strong>{{ f.montantTotal | number:'1.0-0':'fr' }} F</strong>
@@ -162,8 +165,7 @@
             <span>Part SEN-CSU</span>
             <span>{{ f.montantTotalSencsu | number:'1.0-0':'fr' }} F</span>
           </div>
-          <div *ngIf="aCompleter(f)" class="text-[12.5px] font-semibold text-amber-800">{{ aCompleter(f) }} dossier(s) à compléter</div>
-          <div *ngIf="f.etape"><app-status-badge famille="etape" [statut]="f.etape"></app-status-badge></div>
+          <div *ngIf="aCompleter(f)" class="mt-1 text-[12.5px] font-semibold text-amber-800">{{ aCompleter(f) }} dossier(s) à compléter</div>
         </ng-container>
       </div>
     </div>

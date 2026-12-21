@@ -92,11 +92,11 @@ function verifierCamera() {
              (click)="agrandi = !agrandi" [class.max-h-none]="agrandi">
         <div *ngIf="!desactive" class="absolute top-1.5 right-1.5 flex gap-1.5">
           <button type="button" (click)="prendrePhoto(entree)" aria-label="Reprendre la photo" title="Reprendre"
-                  class="w-8 h-8 flex items-center justify-center rounded-full bg-black/55 text-white">
+                  class="w-11 h-11 sm:w-9 sm:h-9 flex items-center justify-center rounded-full bg-black/55 text-white border-0 cursor-pointer active:scale-95 transition-transform duration-100">
             <mat-icon class="!text-base !w-4 !h-4">photo_camera</mat-icon>
           </button>
           <button type="button" (click)="retirer()" aria-label="Retirer la photo" title="Retirer"
-                  class="w-8 h-8 flex items-center justify-center rounded-full bg-black/55 text-white">
+                  class="w-11 h-11 sm:w-9 sm:h-9 flex items-center justify-center rounded-full bg-black/55 text-white border-0 cursor-pointer active:scale-95 transition-transform duration-100">
             <mat-icon class="!text-base !w-4 !h-4">close</mat-icon>
           </button>
         </div>
@@ -159,7 +159,7 @@ export class PhotoPieceComponent {
     this.dialog.open<CameraDialogComponent, CameraDialogData, Blob>(CameraDialogComponent, {
       data: { libelle: this.libelle, avantAppareilNatif: () => this.avantSortie() },
       panelClass: 'dialog-camera',
-      width: '100vw', maxWidth: '100vw', height: '100%', maxHeight: '100%',
+      width: '100vw', maxWidth: '100vw', height: '100dvh', maxHeight: '100dvh',
       autoFocus: false
     }).afterClosed().subscribe(photo => {
       if (photo) void this.traiter(photo);

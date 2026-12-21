@@ -202,14 +202,18 @@ export function estModifiable(statut: StatutFactureStructure | null | undefined)
 export const MOIS = ['', 'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août',
   'Septembre', 'Octobre', 'Novembre', 'Décembre'];
 
-/** Télécharge un blob sous le nom donné. */
+/** Télécharge un blob sous le nom donné (délai long pour laisser iOS Safari finir la lecture). */
 export function telecharger(blob: Blob, nom: string): void {
   const url = URL.createObjectURL(blob);
   const lien = document.createElement('a');
   lien.href = url;
   lien.download = nom;
+  document.body.appendChild(lien);
   lien.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setTimeout(() => {
+    lien.remove();
+    URL.revokeObjectURL(url);
+  }, 10000);
 }
 
 /** Ouvre un PDF dans un nouvel onglet (impression), à défaut le télécharge. */

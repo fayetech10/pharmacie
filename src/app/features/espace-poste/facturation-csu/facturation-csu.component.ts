@@ -127,6 +127,7 @@ import { PageHeaderComponent } from '../../../shared/page-header/page-header.com
   standalone: true,
   imports: [ChampDateComponent, CommonModule, FormsModule, MatIconModule, MatSnackBarModule,
     MatProgressSpinnerModule, MatDialogModule, PhotoPieceComponent, PageHeaderComponent],
+  host: { class: 'block scroll-mt-[calc(128px_+_env(safe-area-inset-top,0px))] md:scroll-mt-6' },
   templateUrl: './facturation-csu.component.html'
 })
 export class FacturationCsuPosteComponent implements OnInit, OnDestroy {

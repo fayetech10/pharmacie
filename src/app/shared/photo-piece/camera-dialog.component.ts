@@ -285,8 +285,8 @@ type Capacites = MediaTrackCapabilities & {
   torch?: boolean;
 };
 
-/** Bonne définition : un document reste lisible sur la photo. */
-const DEFINITION: MediaTrackConstraints = { width: { ideal: 3840 }, height: { ideal: 2160 } };
+/** Bonne définition sans saturer la mémoire des iPhone (la 4K provoquait des rechargements d'onglet). */
+const DEFINITION: MediaTrackConstraints = { width: { ideal: 1920 }, height: { ideal: 1080 } };
 
 /**
  * Ouvre la caméra arrière, en s'assurant qu'elle fait la mise au point. Sur un téléphone à

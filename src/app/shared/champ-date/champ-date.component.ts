@@ -44,7 +44,20 @@ const CHAMP = 'w-full px-3 rounded-lg border border-border bg-field-bg font-norm
       </button>
       <mat-datepicker #calendrier [startView]="vue" (closed)="toucher()"></mat-datepicker>
     </div>
-  `
+  `,
+  styles: [`
+    :host { display: block; min-width: 0; }
+    input[type="date"] {
+      -webkit-appearance: none;
+      appearance: none;
+      display: block;
+      width: 100%;
+      min-width: 0;
+      min-height: 44px;
+      text-align: left;
+      line-height: normal;
+    }
+  `]
 })
 export class ChampDateComponent implements ControlValueAccessor, OnChanges {
   /** Bornes ISO `aaaa-mm-jj` (ex. pas de date dans le futur : `[max]="aujourdhui"`). */
