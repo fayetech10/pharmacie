@@ -186,27 +186,21 @@ export class ConsolidationComponent implements OnInit {
   }
 
   /**
-   * Bouton « Facture Globale » : deux documents d'un clic — la facture globale du district
-   * (« Liste + facture 0-5 ans » de tous les postes et centres réunis, totaux cumulés) et la
-   * liste nominative consolidée du district, TOUJOURS pour le régime « Enfants de moins de 5 ans »
-   * et le mois sélectionné dans le filtre (quel que soit le régime choisi dans la liste déroulante).
+   * Bouton « Facture Globale » : un seul PDF réunissant la facture globale du district
+   * (tous les postes et centres réunis, totaux cumulés) et la liste nominative consolidée,
+   * TOUJOURS pour le régime « Enfants de moins de 5 ans » et le mois sélectionné.
    */
   exporterFactureGlobale(): void {
     this.export = 'pdf';
     // 0-5 ans imposé, district + mois/année repris du filtre (« le mois concerné »).
     const filtres = { ...this.filtres, regime: Regime.ZERO_CINQ_ANS };
-    forkJoin({
-      facture: this.consolidation.exporterFacturesEnfantsPdf(filtres),
-      liste: this.consolidation.exporterListeEnfants(filtres)
-    }).subscribe({
-      next: ({ facture, liste }) => {
+    this.consolidation.exporterFacturesEnfantsPdf(filtres).subscribe({
+      next: pdf => {
         this.export = undefined;
         const periode = filtres.mois
           ? `${filtres.annee}-${String(filtres.mois).padStart(2, '0')}`
           : `${filtres.annee}`;
-        this.telecharger(facture, `Liste_et_facture_enfants_5ans_${periode}.pdf`);
-        // Deux téléchargements trop rapprochés : certains navigateurs ne gardent que le premier.
-        setTimeout(() => this.telecharger(liste, `LISTE_ENFANTS_5ANS_consolide_${periode}.pdf`), 400);
+        this.telecharger(pdf, `Facture_globale_et_liste_enfants_5ans_${periode}.pdf`);
       },
       error: err => { this.export = undefined; this.erreur(err); }
     });
