@@ -76,7 +76,7 @@ export class FacturesPharmaciesComponent implements OnInit {
   pharmacieSelectionnee: PharmacieEntonnoir | null = null;
 
   regimes = [
-    { code: 'CONTRIBUTIF', libelle: 'Médicaments CSU / Contributif (BSF, Mutuelles)', montant: 0, moisCount: 0, benef: 0 }
+    { code: 'CONTRIBUTIF', libelle: 'Médicaments CSU / Contributif/Classique', montant: 0, moisCount: 0, benef: 0 }
   ];
   regimeSelectionne: any = null;
 
@@ -199,7 +199,7 @@ export class FacturesPharmaciesComponent implements OnInit {
       this.regimes = [
         {
           code: 'CONTRIBUTIF',
-          libelle: 'Médicaments CSU / Contributif (BSF, Mutuelles)',
+          libelle: 'Médicaments CSU / Contributif/Classique',
           montant: fSiennes.reduce((s, f) => s + f.montantTotal, 0),
           moisCount: moisDist.size,
           benef: fSiennes.reduce((s, f) => s + f.nombreBeneficiaires, 0)

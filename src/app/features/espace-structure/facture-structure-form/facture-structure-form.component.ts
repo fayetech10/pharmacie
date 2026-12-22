@@ -27,6 +27,7 @@ import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { versIsoDate } from '../../../core/utils/date-formulaire';
 import { AuthService } from '../../../core/services/auth.service';
+import { FORFAIT_0_5_ANS, FORFAIT_CENTRE_0_5_ANS } from '../../espace-poste/poste-facturation';
 import { Observable } from 'rxjs';
 import { map, startWith } from 'rxjs/operators';
 
@@ -191,8 +192,9 @@ export class FactureStructureFormComponent implements OnInit {
   
   isPosteDeSante = false;
 
-  /** Forfait imposé « Gratuité 0-5 ans » au niveau poste de santé (FCFA). */
-  readonly FORFAIT_0_5_ANS_POSTE = 1400;
+  get forfaitZeroCinq(): number {
+    return this.authService.isCentreDeSante() ? FORFAIT_CENTRE_0_5_ANS : FORFAIT_0_5_ANS;
+  }
 
   /** Feuille de soins déposée par le patient, rattachée à la facture (circuit feuille de soins). */
   feuilleSoins: FeuilleSoins | null = null;
@@ -397,16 +399,17 @@ export class FactureStructureFormComponent implements OnInit {
   }
 
   /**
-   * Poste de santé + régime 0-5 ans : le P.U est un forfait imposé (1400 F), non modifiable.
+   * Poste ou centre de santé + régime 0-5 ans : le forfait est imposé.
    * (Enforcé aussi côté serveur : le montant ne dépend pas de la saisie du client.)
    */
   get puForfaitImpose(): boolean {
-    return this.isPosteDeSante && this.regime === Regime.ZERO_CINQ_ANS;
+    return (this.isPosteDeSante || this.authService.isCentreDeSante()) && this.regime === Regime.ZERO_CINQ_ANS;
   }
 
   /** P.U initial d'une nouvelle prestation : forfait imposé si applicable, sinon 0. */
   private prixUnitaireInitial(regime: string | null | undefined): number {
-    return (this.isPosteDeSante && regime === Regime.ZERO_CINQ_ANS) ? this.FORFAIT_0_5_ANS_POSTE : 0;
+    return ((this.isPosteDeSante || this.authService.isCentreDeSante()) && regime === Regime.ZERO_CINQ_ANS)
+      ? this.forfaitZeroCinq : 0;
   }
 
   /** Configuration des champs pour la catégorie de la lettre rattachée ou du formulaire PS. */

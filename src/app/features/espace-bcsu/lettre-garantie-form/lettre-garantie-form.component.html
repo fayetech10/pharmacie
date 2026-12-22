@@ -281,7 +281,7 @@
           <input [(ngModel)]="beneficiaire.numeroCni" autocomplete="off" [disabled]="!!carte?.numeroPiece"
                  class="h-11 px-3 rounded-lg border border-border bg-field-bg text-[14px] font-normal text-text-primary">
         </label>
-        <label *ngIf="!carteRequise" class="flex flex-col gap-1 text-[13px] font-semibold text-text-secondary">
+        <label *ngIf="!carteRequise && regime !== Regime.SESAME" class="flex flex-col gap-1 text-[13px] font-semibold text-text-secondary">
           N° carte d'assuré <span class="font-normal text-text-muted">(facultatif)</span>
           <input [(ngModel)]="beneficiaire.numeroAssure" autocomplete="off"
                  class="h-11 px-3 rounded-lg border border-border bg-field-bg text-[14px] font-normal text-text-primary">

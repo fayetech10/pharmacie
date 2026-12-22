@@ -215,7 +215,7 @@ export class SrGestionService {
   private readonly STORAGE_FACTURES_STATE_KEY = 'csu_sr_factures_state_thies';
 
   readonly REGIMES_LIST = [
-    { code: 'CONTRIBUTIF', libelle: 'Classique / Contributif (BSF, Mutuelles)', couleur: 'emerald' },
+    { code: 'CONTRIBUTIF', libelle: 'Contributif/Classique', couleur: 'emerald' },
     { code: 'ENFANTS_MOINS_5_ANS', libelle: 'Gratuité Enfants < 5 ans', couleur: 'blue' },
     { code: 'PLAN_SESAME', libelle: 'Plan Sésame (60 ans et plus)', couleur: 'amber' },
     { code: 'CESARIENNE', libelle: 'Maternité sans risque / Césarienne', couleur: 'purple' },

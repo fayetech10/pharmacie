@@ -246,13 +246,13 @@
             <mat-label>Heure de prise en charge</mat-label>
             <input matInput type="time" formControlName="heurePriseEnCharge">
           </mat-form-field>
-          <!-- Poste + 0-5 ans : le P.U est un forfait imposé (1400 F) → champ masqué, note à la place. -->
+          <!-- Le forfait 0-5 ans est imposé pour les postes et les centres. -->
           <div *ngIf="puForfaitImpose"
                class="flex items-center gap-2 py-2 px-3 rounded-lg bg-primary-light text-primary">
             <mat-icon class="shrink-0 !text-xl !w-5 !h-5">verified</mat-icon>
             <div class="flex flex-col leading-tight">
               <span class="text-[12px]">Forfait 0-5 ans</span>
-              <strong class="text-[14px]">1 400 F</strong>
+              <strong class="text-[14px]">{{ forfaitZeroCinq | number:'1.0-0' }} F</strong>
             </div>
           </div>
         </form>

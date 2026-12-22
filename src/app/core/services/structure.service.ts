@@ -97,6 +97,24 @@ export class StructureService {
     return this.api.post<ResultatImportFactures>(`/factures-structure/import?${params.toString()}`, formData);
   }
 
+  centresImportDistrict(): Observable<StructureSanitaire[]> {
+    return this.api.get<StructureSanitaire[]>('/factures-structure/import-district/centres');
+  }
+
+  modeleImportDistrict(centreId: string, mois: number, annee: number): Observable<Blob> {
+    const params = new HttpParams().set('centreId', centreId).set('mois', mois).set('annee', annee);
+    return this.api.getBlob(`/factures-structure/import-district/modele?${params.toString()}`);
+  }
+
+  importerFactureDistrict(centreId: string, mois: number, annee: number, fichier: File,
+                          simulation: boolean): Observable<ResultatImportFactures> {
+    const formData = new FormData();
+    formData.append('fichier', fichier);
+    const params = new HttpParams().set('centreId', centreId).set('mois', mois).set('annee', annee)
+      .set('simulation', simulation);
+    return this.api.post<ResultatImportFactures>(`/factures-structure/import-district?${params.toString()}`, formData);
+  }
+
   // ─── Import de fin de mois d'un centre / EPS (prestations des patients du BCSU) ───
 
   /** Modèle Excel du régime pour le mois, prérempli des patients enregistrés par le BCSU. */

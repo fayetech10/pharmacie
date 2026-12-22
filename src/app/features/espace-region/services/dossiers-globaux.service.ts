@@ -324,6 +324,18 @@ export class DossiersGlobauxService {
     doc.setTextColor(4, 120, 87);
     doc.text(`${totalCsu.toLocaleString()} F CFA`, 172, 154);
 
+    if (data.regime === Regime.SESAME) {
+      doc.setFillColor(248, 250, 252);
+      doc.setDrawColor(226, 232, 240);
+      doc.roundedRect(12, 166, 186, 35, 2, 2, 'FD');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10);
+      doc.setTextColor(4, 120, 87);
+      doc.text('4. PIÈCES D’IDENTITÉ', 16, 174);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(51, 65, 85);
+      doc.text('CNI recto et verso', 16, 184);
+    } else {
     // Section 4 : Justificatifs (Carte d'assuré & Ticket de caisse)
     doc.setFillColor(248, 250, 252);
     doc.setDrawColor(226, 232, 240);
@@ -363,6 +375,7 @@ export class DossiersGlobauxService {
     doc.setFont('helvetica', 'italic');
     doc.text("[ Carte d'assuré CSU validée ]", 30, 215);
     doc.text(`Statut : Éligibilité confirmée`, 30, 222);
+    }
 
     // Bas de page / Visa
     doc.setFont('helvetica', 'normal');

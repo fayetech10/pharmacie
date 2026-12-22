@@ -14,6 +14,7 @@ import { LignePatientListe, PastillePatient } from '../../shared/liste-patients-
 
 /** Forfait des enfants de moins de 5 ans, par visite (100 % SEN-CSU) : un enfant revenu dans le mois compte un forfait par visite. */
 export const FORFAIT_0_5_ANS = 1400;
+export const FORFAIT_CENTRE_0_5_ANS = 4500;
 
 export interface CategoriePoste {
   /** Clé de la tuile (une catégorie peut regrouper plusieurs régimes). */

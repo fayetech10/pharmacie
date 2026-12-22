@@ -322,7 +322,8 @@ export class MainLayoutComponent implements OnInit {
       const siege = this.authService.aCapaciteDistrict()
         ? [
             { label: 'Consolidation district', icon: 'stacked_bar_chart', link: '/dashboard/espace-district', tab: 0, group: 'District' },
-            { label: 'Factures postes', tooltip: 'Factures des postes de santé', icon: 'medical_services', link: '/dashboard/espace-district', tab: 2, group: 'District' }
+            { label: 'Factures postes et centres', icon: 'medical_services', link: '/dashboard/espace-district', tab: 2, group: 'District' },
+            { label: 'Importer une facture de centre', icon: 'upload_file', link: '/dashboard/espace-district', tab: 3, group: 'District' }
           ]
         : [];
       return [
@@ -348,7 +349,8 @@ export class MainLayoutComponent implements OnInit {
         { label: 'Tableau de bord', tooltip: 'Tableau de bord & Consolidation District', icon: 'space_dashboard', link: '/dashboard/espace-district', tab: 0, group: 'Général' },
         { label: 'Structures sanitaires', icon: 'local_hospital', link: '/dashboard/espace-district', tab: 1, group: 'Contrôle & Réseau' },
         // Contrôle des factures des postes de santé : réservé au district (08/10/2026).
-        { label: 'Factures postes', tooltip: 'Factures des postes de santé', icon: 'medical_services', link: '/dashboard/espace-district', tab: 2, group: 'Contrôle & Réseau' }
+        { label: 'Factures postes et centres', icon: 'medical_services', link: '/dashboard/espace-district', tab: 2, group: 'Contrôle & Réseau' },
+        { label: 'Importer une facture de centre', icon: 'upload_file', link: '/dashboard/espace-district', tab: 3, group: 'Contrôle & Réseau' }
       ];
     }
     // ADMIN : toutes les destinations avec tableau de bord en tête

@@ -1,0 +1,75 @@
+<section class="card">
+  <div class="section-header">
+    <div class="section-title-group">
+      <div class="section-icon"><mat-icon>upload_file</mat-icon></div>
+      <div>
+        <h2>Importer une facture de centre · 0–5 ans</h2>
+        <p>Un fichier Excel par centre et par mois, au format des factures des postes.</p>
+      </div>
+    </div>
+  </div>
+  <div class="section-body flex flex-col gap-4">
+    <div class="grid grid-cols-2 gap-4 md:grid-cols-3">
+      <label class="col-span-2 md:col-span-1 flex flex-col gap-1 text-sm font-semibold">
+        Centre de santé
+        <select [(ngModel)]="centreId" (ngModelChange)="changerChoix()" [disabled]="chargement || occupe"
+                class="h-11 px-3 rounded-lg border border-border bg-field-bg font-normal">
+          <option value="">{{ chargement ? 'Chargement…' : 'Choisir un centre' }}</option>
+          <option *ngFor="let centre of centres" [value]="centre.id">{{ centre.nom }}</option>
+        </select>
+      </label>
+      <label class="flex flex-col gap-1 text-sm font-semibold">
+        Mois
+        <select [(ngModel)]="moisChoisi" (ngModelChange)="changerChoix()" [disabled]="occupe"
+                class="h-11 px-3 rounded-lg border border-border bg-field-bg font-normal">
+          <option *ngFor="let m of moisDisponibles" [ngValue]="m">{{ mois[m] }}</option>
+        </select>
+      </label>
+      <label class="flex flex-col gap-1 text-sm font-semibold">
+        Année
+        <select [(ngModel)]="anneeChoisie" (ngModelChange)="changerChoix()" [disabled]="occupe"
+                class="h-11 px-3 rounded-lg border border-border bg-field-bg font-normal">
+          <option *ngFor="let a of annees" [ngValue]="a">{{ a }}</option>
+        </select>
+      </label>
+    </div>
+    <p *ngIf="!chargement && !centres.length" class="text-text-secondary">Aucun centre de santé associé à ce district.</p>
+    <div class="flex flex-wrap items-center gap-3">
+      <button type="button" class="btn btn-outline" [disabled]="!centreId || occupe" (click)="telechargerModele()">
+        <mat-icon>download</mat-icon> Télécharger le modèle Excel
+      </button>
+      <label class="btn btn-primary cursor-pointer" [class.opacity-60]="!centreId || occupe">
+        <mat-icon>attach_file</mat-icon> Choisir le fichier Excel
+        <input type="file" accept=".xlsx,.xls" class="hidden" [disabled]="!centreId || occupe" (change)="choisirFichier($event)">
+      </label>
+      <span *ngIf="fichier" class="text-sm text-text-secondary break-all">{{ fichier.name }}</span>
+    </div>
+    <p *ngIf="occupe" role="status" class="text-sm text-text-secondary">Traitement en cours…</p>
+  </div>
+</section>
+
+<section *ngIf="apercu as a" class="card mt-4">
+  <div class="section-header"><h2>Vérification · {{ a.structureNom }}</h2></div>
+  <div class="section-body flex flex-col gap-3">
+    <div *ngIf="a.erreurs.length" role="alert" class="rounded-lg bg-red-50 p-3 text-red-800">
+      <strong>Le fichier doit être corrigé.</strong>
+      <ul class="list-disc pl-5"><li *ngFor="let e of a.erreurs">{{ e }}</li></ul>
+    </div>
+    <div *ngIf="a.avertissements.length" class="rounded-lg bg-amber-50 p-3 text-amber-900">
+      <strong>Points à vérifier</strong>
+      <ul class="list-disc pl-5"><li *ngFor="let w of a.avertissements">{{ w }}</li></ul>
+    </div>
+    <p *ngIf="!a.erreurs.length && a.factures.length">
+      {{ a.factures[0].patients }} visite(s) · {{ a.factures[0].lignes }} prestation(s) ·
+      {{ a.factures[0].montantTotal | number:'1.0-0':'fr' }} F
+    </p>
+    <button type="button" class="btn btn-primary self-start" [disabled]="occupe || !!a.erreurs.length || !a.factures.length"
+            (click)="confirmer()"><mat-icon>cloud_upload</mat-icon> Confirmer l'import</button>
+  </div>
+</section>
+
+<section *ngIf="resultat as r" role="status" class="card mt-4">
+  <div class="section-body text-success font-semibold">
+    Facture de {{ r.structureNom }} importée et soumise au district pour contrôle.
+  </div>
+</section>

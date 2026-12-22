@@ -28,7 +28,7 @@ import { HorsLigneService, REGIMES_HORS_LIGNE, SaisieEnAttente } from '../../../
 import { ReseauService, estErreurReseau } from '../../../core/hors-ligne/reseau.service';
 import { PhotoPieceComponent } from '../../../shared/photo-piece/photo-piece.component';
 import {
-  CATEGORIES_POSTE, CategoriePoste, FORFAIT_0_5_ANS, MOIS, categorieDe, controleAge, estContributif,
+  CATEGORIES_POSTE, CategoriePoste, FORFAIT_0_5_ANS, FORFAIT_CENTRE_0_5_ANS, MOIS, categorieDe, controleAge, estContributif,
   estForfaitaire, exigeCartePoste, libelleRegimePoste, nombrePatients, normaliser, piecesExigees,
   regimePosteSelonCategorie, tauxSencsuPoste
 } from '../poste-facturation';
@@ -148,12 +148,19 @@ export class FacturationCsuPosteComponent implements OnInit, OnDestroy {
   @ViewChild('sousChoixRegime') sousChoixRegime?: ElementRef<HTMLElement>;
 
   readonly Regime = Regime;
-  readonly categories = CATEGORIES_POSTE;
+  get categories(): CategoriePoste[] {
+    if (!this.auth.isCentreDeSante()) return CATEGORIES_POSTE;
+    return CATEGORIES_POSTE.map(c => c.cle === 'ZERO_CINQ_ANS'
+      ? { ...c, regle: `Forfait ${FORFAIT_CENTRE_0_5_ANS.toLocaleString('fr-FR')} F / visite · 100 % SEN-CSU` }
+      : c);
+  }
   readonly libelleRegime = libelleRegimePoste;
   readonly libellesPieces = LIBELLES_PIECES;
   /** Patients distincts de la facture (un patient revenu dans le mois compte une fois). */
   readonly nombrePatients = nombrePatients;
-  readonly forfait = FORFAIT_0_5_ANS;
+  get forfait(): number {
+    return this.auth.isCentreDeSante() ? FORFAIT_CENTRE_0_5_ANS : FORFAIT_0_5_ANS;
+  }
   readonly moisLibelles = MOIS;
   private _etape: Etape = 'regime';
   /**
@@ -377,7 +384,7 @@ export class FacturationCsuPosteComponent implements OnInit, OnDestroy {
   }
 
   get total(): number {
-    if (this.forfaitaire) return this.lignesSaisies.length ? FORFAIT_0_5_ANS : 0;
+    if (this.forfaitaire) return this.lignesSaisies.length ? this.forfait : 0;
     return this.lignesSaisies.reduce((s, l) => s + this.montantLigne(l), 0);
   }
 

@@ -876,7 +876,7 @@ export class SuiviEnregistrementComponent implements OnInit {
     switch (code) {
       case 'ENFANTS_MOINS_5_ANS': return 'Gratuité < 5 ans';
       case 'PLAN_SESAME': return 'Plan Sésame (60+)';
-      case 'CONTRIBUTIF': return 'Classique / Contributif';
+      case 'CONTRIBUTIF': return 'Contributif/Classique';
       case 'CESARIENNE': return 'Maternité / Césarienne';
       case 'DIALYSE': return 'Dialyse';
       default: return code;

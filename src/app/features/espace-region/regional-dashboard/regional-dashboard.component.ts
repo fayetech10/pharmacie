@@ -773,7 +773,7 @@ export class RegionalDashboardComponent implements OnInit {
     const filtrees = this.filtrerFacturesPeriode(factures, filtres.annee, filtres.trimestre, filtres.mois);
 
     const REGIMES_LIST = [
-      { code: 'CONTRIBUTIF', libelle: 'Classique / Contributif (BSF, Mutuelles)', couleur: 'emerald' },
+      { code: 'CONTRIBUTIF', libelle: 'Contributif/Classique', couleur: 'emerald' },
       { code: 'ENFANTS_MOINS_5_ANS', libelle: 'Gratuité Enfants < 5 ans', couleur: 'blue' },
       { code: 'PLAN_SESAME', libelle: 'Plan Sésame (60 ans et plus)', couleur: 'amber' },
       { code: 'CESARIENNE', libelle: 'Maternité sans risque / Césarienne', couleur: 'purple' },

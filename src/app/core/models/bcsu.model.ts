@@ -22,7 +22,7 @@ export enum Regime {
 }
 
 export const REGIME_LABELS: Record<Regime, string> = {
-  [Regime.CONTRIBUTIF]: 'Classique (Contributif)',
+  [Regime.CONTRIBUTIF]: 'Contributif/Classique',
   [Regime.SESAME]: 'Sésame',
   [Regime.CESARIENNE]: 'Césarienne',
   [Regime.ZERO_CINQ_ANS]: 'Enfants 0-5 ans',
@@ -63,9 +63,9 @@ export const REGIME_OPTIONS_POSTE: Regime[] = [
   Regime.BSF_CEC
 ];
 
-/** Libellés spécifiques au Poste : « Classique » (au lieu de « Classique (Contributif) ») et « BSF / CEC » regroupé. */
+/** Libellés spécifiques au Poste. */
 export const REGIME_LABELS_POSTE: Partial<Record<Regime, string>> = {
-  [Regime.CONTRIBUTIF]: 'Classique',
+  [Regime.CONTRIBUTIF]: 'Contributif/Classique',
   [Regime.BSF_CEC]: 'BSF / CEC'
 };
 

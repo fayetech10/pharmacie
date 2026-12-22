@@ -10,6 +10,7 @@ import {
 import { StructureService } from '../../../core/services/structure.service';
 import { FeuilleSoinsService } from '../../../core/services/feuille-soins.service';
 import { ouvrirPdf, telecharger } from '../poste-facturation';
+import { Regime } from '../../../core/models/bcsu.model';
 
 export interface PhotoDossier {
   cle: 'carte' | 'ticket' | 'feuille';
@@ -34,7 +35,7 @@ interface PieceAutre {
  * - Affiche immédiatement les 3 photos essentielles :
  *   1. Carte d'assuré
  *   2. Ticket de caisse
- *   3. Feuille de soin (Attestation de soins)
+ *   3. Attestation de soins
  * - Propose une modale Lightbox haute définition avec zoom (+ / -, molette, 100%),
  *   rotation et déplacement (pan).
  * - Supprime définitivement l'ancienne fiche de l'assuré conformément à la demande.
@@ -60,12 +61,12 @@ interface PieceAutre {
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
           <!-- 1. Carte d'assuré -->
-          <ng-container [ngTemplateOutlet]="cartePhotoTpl" [ngTemplateOutletContext]="{ $implicit: photoCarte }"></ng-container>
+          <ng-container *ngIf="facture.regime !== Regime.SESAME" [ngTemplateOutlet]="cartePhotoTpl" [ngTemplateOutletContext]="{ $implicit: photoCarte }"></ng-container>
 
           <!-- 2. Ticket de caisse -->
           <ng-container [ngTemplateOutlet]="cartePhotoTpl" [ngTemplateOutletContext]="{ $implicit: photoTicket }"></ng-container>
 
-          <!-- 3. Feuille de soin -->
+          <!-- 3. Attestation de soins -->
           <ng-container [ngTemplateOutlet]="cartePhotoTpl" [ngTemplateOutletContext]="{ $implicit: photoFeuille }"></ng-container>
         </div>
       </div>
@@ -276,6 +277,7 @@ export class DossierPatientContenuComponent implements OnChanges, OnDestroy {
   @Input() feuilleSoins?: { id: string; numero: string };
 
   readonly Math = Math;
+  readonly Regime = Regime;
 
   // Les 3 photos du dossier
   photoCarte: PhotoDossier = {
@@ -300,7 +302,7 @@ export class DossierPatientContenuComponent implements OnChanges, OnDestroy {
 
   photoFeuille: PhotoDossier = {
     cle: 'feuille',
-    titre: "Feuille de soin",
+    titre: "Attestation de soins",
     sousTitre: "Attestation de prise en charge",
     icone: 'assignment',
     image: null,
@@ -353,12 +355,12 @@ export class DossierPatientContenuComponent implements OnChanges, OnDestroy {
     this.fermerLightbox();
 
     // 1. Charger la photo de la carte d'assuré
-    this.chargerCarte();
+    if (facture.regime !== Regime.SESAME) this.chargerCarte();
 
     // 2. Charger la photo du ticket de caisse
     this.chargerTicket();
 
-    // 3. Charger la feuille de soin
+    // 3. Charger l'attestation de soins
     this.chargerFeuille();
 
     // 4. Charger d'éventuelles autres pièces (CNI, extrait...)
