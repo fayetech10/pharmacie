@@ -861,7 +861,7 @@ export class EspaceControleurComponent implements OnInit, OnDestroy {
   }
 
   validerFacture(): void {
-    if (!this.factureEnControle) return;
+    if (!this.factureEnControle || this.actionControleEnCours) return;
     if (!this.peutControlerFacture) return;
     if (!this.toutesPrestationsDecidees) {
       this.snackBar.open('Décidez chaque prestation avant de valider la facture.', 'Fermer', { duration: 4000 });
@@ -910,8 +910,8 @@ export class EspaceControleurComponent implements OnInit, OnDestroy {
         }
       });
     }
-    const typesPieceConnus: TypePiece[] = ['TICKET_CAISSE', 'CNI_RECTO', 'CNI_VERSO', 'EXTRAIT_NAISSANCE', 'CARTE_ASSURE', 'PHOTO_ASSURE'];
-    for (const type of p.pieces) {
+    const typesPieceConnus: TypePiece[] = ['TICKET_CAISSE', 'CNI_RECTO', 'CNI_VERSO', 'EXTRAIT_NAISSANCE', 'CARTE_ASSURE'];
+    for (const type of p.pieces.filter(piece => piece !== 'PHOTO_ASSURE')) {
       this.piecesDossier[type] = { chargement: false, erreur: false };
       const document = p.documents.find(piece => piece.type === type && piece.image);
       if (document?.image) {
@@ -1000,6 +1000,10 @@ export class EspaceControleurComponent implements OnInit, OnDestroy {
     return patient.pieces.includes(type);
   }
 
+  piecesVisibles(pieces: string[]): string[] {
+    return pieces.filter(piece => piece !== 'PHOTO_ASSURE');
+  }
+
   libellePiece(type: string): string {
     const libelles: Record<string, string> = {
       CARTE_ASSURE: 'Carte d’assuré',
@@ -1007,7 +1011,6 @@ export class EspaceControleurComponent implements OnInit, OnDestroy {
       CNI_RECTO: 'CNI — recto',
       CNI_VERSO: 'CNI — verso',
       EXTRAIT_NAISSANCE: 'Extrait de naissance',
-      PHOTO_ASSURE: 'Photo de l’assuré',
       FEUILLE_SOINS: 'Feuille de soins'
     };
     return libelles[type] || type.replaceAll('_', ' ');

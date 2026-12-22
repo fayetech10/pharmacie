@@ -347,10 +347,10 @@ export class MainLayoutComponent implements OnInit {
     if (this.authService.isDistrict()) {
       return [
         { label: 'Tableau de bord', tooltip: 'Tableau de bord & Consolidation District', icon: 'space_dashboard', link: '/dashboard/espace-district', tab: 0, group: 'Général' },
-        { label: 'Structures sanitaires', icon: 'local_hospital', link: '/dashboard/espace-district', tab: 1, group: 'Contrôle & Réseau' },
+        { label: 'Structures sanitaires', icon: 'local_hospital', link: '/dashboard/espace-district', tab: 1, group: 'Général' },
         // Contrôle des factures des postes de santé : réservé au district (08/10/2026).
-        { label: 'Factures postes et centres', icon: 'medical_services', link: '/dashboard/espace-district', tab: 2, group: 'Contrôle & Réseau' },
-        { label: 'Importer une facture de centre', icon: 'upload_file', link: '/dashboard/espace-district', tab: 3, group: 'Contrôle & Réseau' }
+        { label: 'Factures postes et centres', icon: 'medical_services', link: '/dashboard/espace-district', tab: 2, group: 'Général' },
+        { label: 'Importer une facture de centre', icon: 'upload_file', link: '/dashboard/espace-district', tab: 3, group: 'Général' }
       ];
     }
     // ADMIN : toutes les destinations avec tableau de bord en tête

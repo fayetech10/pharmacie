@@ -60,8 +60,8 @@ interface PieceAutre {
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-          <!-- 1. Carte d'assuré -->
-          <ng-container *ngIf="facture.regime !== Regime.SESAME" [ngTemplateOutlet]="cartePhotoTpl" [ngTemplateOutletContext]="{ $implicit: photoCarte }"></ng-container>
+          <!-- 1. Carte d'assuré (absente pour Sésame et Enfants 0-5 ans) -->
+          <ng-container *ngIf="facture.regime !== Regime.SESAME && facture.regime !== Regime.ZERO_CINQ_ANS" [ngTemplateOutlet]="cartePhotoTpl" [ngTemplateOutletContext]="{ $implicit: photoCarte }"></ng-container>
 
           <!-- 2. Ticket de caisse -->
           <ng-container [ngTemplateOutlet]="cartePhotoTpl" [ngTemplateOutletContext]="{ $implicit: photoTicket }"></ng-container>
@@ -386,21 +386,11 @@ export class DossierPatientContenuComponent implements OnChanges, OnDestroy {
   }
 
   private fallbackCarte() {
-    this.structureService.getPiece(this.facture.id, this.dossier.id, 'PHOTO_ASSURE').pipe(last()).subscribe({
-      next: lue => {
-        if (lue && lue.image) {
-          this.photoCarte.image = lue.image;
-          this.photoCarte.chargement = false;
-        } else {
-          this.checkDocCarte();
-        }
-      },
-      error: () => this.checkDocCarte()
-    });
+    this.checkDocCarte();
   }
 
   private checkDocCarte() {
-    const doc = (this.documents || []).find(d => d.image && /carte|assur/i.test(d.titre));
+    const doc = (this.documents || []).find(d => d.image && /carte/i.test(d.titre) && !/photo de l.assur/i.test(d.titre));
     if (doc && doc.image) {
       this.photoCarte.image = doc.image;
       this.photoCarte.chargement = false;

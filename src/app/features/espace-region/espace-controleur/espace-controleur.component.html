@@ -444,6 +444,11 @@
           <button *ngIf="patientSuivant" type="button" class="btn btn-outline btn-sm" (click)="allerAuPatient(patientSuivant)">
             Suivant <mat-icon>arrow_forward</mat-icon>
           </button>
+          <button type="button" class="btn btn-primary btn-sm" (click)="validerFacture()"
+                  [disabled]="!peutControlerFacture || !toutesPrestationsDecidees || actionControleEnCours"
+                  title="Valider la facture après vérification de toutes les prestations">
+            <mat-icon>check_circle</mat-icon> Valider la facture
+          </button>
         </div>
       </div>
 
@@ -632,6 +637,15 @@
           </div>
         </div>
       </div>
+      <div class="flex flex-wrap items-center justify-end gap-3 mt-4 print:hidden">
+        <span *ngIf="!toutesPrestationsDecidees" class="text-xs text-text-secondary">
+          Vérifiez toutes les prestations de la facture avant de la valider.
+        </span>
+        <button type="button" class="btn btn-primary" (click)="validerFacture()"
+                [disabled]="!peutControlerFacture || !toutesPrestationsDecidees || actionControleEnCours">
+          <mat-icon>check_circle</mat-icon> {{ actionControleEnCours ? 'Traitement en cours…' : 'Valider la facture' }}
+        </button>
+      </div>
     </div>
   </div>
 
@@ -718,10 +732,10 @@
 
         <div class="mt-5 flex items-center justify-between gap-3">
           <div><h4 class="text-sm font-bold text-slate-900">Pièces du dossier</h4><p class="mt-0.5 text-xs text-slate-500">Pièces déclarées dans les données de la facture</p></div>
-          <span class="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">{{ patientDossierActif.pieces.length }} pièce(s)</span>
+          <span class="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">{{ piecesVisibles(patientDossierActif.pieces).length }} pièce(s)</span>
         </div>
-        <div *ngIf="patientDossierActif.pieces.length" class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <article *ngFor="let piece of patientDossierActif.pieces" class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div *ngIf="piecesVisibles(patientDossierActif.pieces).length" class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <article *ngFor="let piece of piecesVisibles(patientDossierActif.pieces)" class="overflow-hidden rounded-xl border border-slate-200 bg-white">
             <div class="flex items-center gap-2 border-b border-slate-100 bg-slate-50 px-3 py-3">
               <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-light text-primary"><mat-icon class="!h-5 !w-5 !text-xl">{{ piece.includes('TICKET') ? 'receipt_long' : piece.includes('CNI') || piece.includes('CARTE') ? 'badge' : 'description' }}</mat-icon></span>
               <div class="min-w-0"><h5 class="truncate text-xs font-semibold text-slate-800">{{ libellePiece(piece) }}</h5><p class="text-[10px] text-slate-500">Pièce enregistrée</p></div>
@@ -741,7 +755,7 @@
             </div>
           </article>
         </div>
-        <div *ngIf="patientDossierActif.pieces.length === 0" class="mt-3 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center">
+        <div *ngIf="piecesVisibles(patientDossierActif.pieces).length === 0" class="mt-3 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center">
           <mat-icon class="!h-8 !w-8 !text-3xl text-slate-400">folder_off</mat-icon>
           <p class="mt-2 text-sm font-semibold text-slate-700">Aucune pièce déclarée</p>
           <p class="mt-1 text-xs text-slate-500">Les données disponibles pour cette facture ne contiennent pas de pièce justificative.</p>
