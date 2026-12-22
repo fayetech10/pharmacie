@@ -31,12 +31,12 @@
             *ngIf="!districtImpose"
             [(ngModel)]="filtres.districtId" (change)="charger()">
       <option [ngValue]="undefined">— Choisir un district —</option>
-      <option *ngFor="let d of districts" [value]="d.id">{{ d.nom }}</option>
+      <option *ngFor="let d of districts" [ngValue]="d.id">{{ d.nom }}</option>
     </select>
     <select class="filter-field h-10 px-3 rounded-lg border border-border bg-field-bg text-[14px]"
             [(ngModel)]="filtres.mois" (change)="charger()">
       <option [ngValue]="undefined">Toute l'année</option>
-      <option *ngFor="let m of mois" [value]="m">{{ moisNoms[m] }}</option>
+      <option *ngFor="let m of mois" [ngValue]="m">{{ moisNoms[m] }}</option>
     </select>
     <input type="number" class="filter-field h-10 w-28 px-3 rounded-lg border border-border bg-field-bg text-[14px]"
            [(ngModel)]="filtres.annee" (change)="charger()">
@@ -45,7 +45,7 @@
     <select *ngIf="!districtImpose" class="filter-field h-10 px-3 rounded-lg border border-border bg-field-bg text-[14px]"
             [(ngModel)]="filtres.regime" (change)="charger()">
       <option [ngValue]="undefined">Tous les régimes</option>
-      <option *ngFor="let r of regimeOptions" [value]="r">{{ regimeLabels[r] }}</option>
+      <option *ngFor="let r of regimeOptions" [ngValue]="r">{{ regimeLabels[r] }}</option>
     </select>
     <span *ngIf="districtImpose"
           class="filter-field h-10 px-3 inline-flex items-center rounded-lg border border-border bg-field-bg text-[14px] text-text-muted">

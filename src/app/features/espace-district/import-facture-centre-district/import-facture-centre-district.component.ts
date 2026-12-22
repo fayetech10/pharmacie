@@ -1,6 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { StructureSanitaire, ResultatImportFactures } from '../../../core/models/structure.model';
@@ -29,7 +30,13 @@ export class ImportFactureCentreDistrictComponent implements OnInit {
   chargement = true;
   occupe = false;
 
-  constructor(private service: StructureService, private confirm: ConfirmService, private snack: MatSnackBar) {
+  constructor(
+    private service: StructureService,
+    private confirm: ConfirmService,
+    private snack: MatSnackBar,
+    private route: ActivatedRoute,
+    private router: Router
+  ) {
     const precedent = new Date();
     precedent.setDate(1);
     precedent.setMonth(precedent.getMonth() - 1);
@@ -101,6 +108,14 @@ export class ImportFactureCentreDistrictComponent implements OnInit {
           },
           error: e => { this.occupe = false; this.erreur(e); }
         });
+    });
+  }
+
+  voirDansConsolidation() {
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { tab: 0, mois: this.moisChoisi, annee: this.anneeChoisie },
+      replaceUrl: true
     });
   }
 

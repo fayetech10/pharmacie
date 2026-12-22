@@ -8,6 +8,7 @@ import {
 } from '../../core/utils/image-compression';
 import { libererOcr } from '../../core/utils/document-ocr';
 import { CameraDialogComponent, CameraDialogData } from './camera-dialog.component';
+import { ModeCadrage } from './recadrage-photo.component';
 
 /** Présence d'une caméra, vérifiée une fois (null tant qu'on ne sait pas). */
 let cameraPresente: boolean | null = null;
@@ -124,6 +125,8 @@ export class PhotoPieceComponent {
   @Input() galerie = false;
   /** Simple icône appareil photo (puis vignette), sans libellé ni cadre. */
   @Input() compact = false;
+  /** Cadrage guidé + recadrage tactile ciblant uniquement la carte d'assuré ou le ticket de caisse. */
+  @Input() cadrage?: ModeCadrage;
   /** Poids visé après compression (Ko) : assez pour relire une CNI. */
   @Input() tailleMaxKo = 200;
   /** Photo déjà acceptée (data URL), ou null. */
@@ -157,7 +160,7 @@ export class PhotoPieceComponent {
       return;
     }
     this.dialog.open<CameraDialogComponent, CameraDialogData, Blob>(CameraDialogComponent, {
-      data: { libelle: this.libelle, avantAppareilNatif: () => this.avantSortie() },
+      data: { libelle: this.libelle, cadrage: this.cadrage, avantAppareilNatif: () => this.avantSortie() },
       panelClass: 'dialog-camera',
       width: '100vw', maxWidth: '100vw', height: '100dvh', maxHeight: '100dvh',
       autoFocus: false
@@ -175,7 +178,24 @@ export class PhotoPieceComponent {
     const entree = evenement.target as HTMLInputElement;
     const fichier = entree.files?.[0];
     entree.value = '';
-    if (fichier) void this.traiter(fichier);
+    if (!fichier) return;
+    if (this.cadrage && (!fichier.type || fichier.type.startsWith('image/'))) {
+      this.dialog.open<CameraDialogComponent, CameraDialogData, Blob>(CameraDialogComponent, {
+        data: {
+          libelle: this.libelle,
+          cadrage: this.cadrage,
+          fichierInitial: fichier,
+          avantAppareilNatif: () => this.avantSortie()
+        },
+        panelClass: 'dialog-camera',
+        width: '100vw', maxWidth: '100vw', height: '100dvh', maxHeight: '100dvh',
+        autoFocus: false
+      }).afterClosed().subscribe(photo => {
+        if (photo) void this.traiter(photo);
+      });
+      return;
+    }
+    void this.traiter(fichier);
   }
 
   /**

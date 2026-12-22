@@ -1,7 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { forkJoin } from 'rxjs';
@@ -61,6 +61,7 @@ export class ConsolidationComponent implements OnInit {
     private consolidation: ConsolidationService,
     private districtService: DistrictService,
     private auth: AuthService,
+    private route: ActivatedRoute,
     private router: Router,
     private snackBar: MatSnackBar
   ) {}
@@ -72,6 +73,20 @@ export class ConsolidationComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    const params = this.route.snapshot.queryParamMap;
+    const moisParam = params.get('mois');
+    const anneeParam = params.get('annee');
+    if (moisParam === '0') {
+      this.filtres.mois = undefined;
+    } else if (moisParam !== null) {
+      const m = Number(moisParam);
+      if (m >= 1 && m <= 12) this.filtres.mois = m;
+    }
+    if (anneeParam !== null) {
+      const a = Number(anneeParam);
+      if (a >= 2000 && a <= 2100) this.filtres.annee = a;
+    }
+
     const districtCompte = this.auth.getDistrictId();
     // Seuls les échelons régional et central (et l'admin) choisissent un district. Les
     // autres comptes consolident le leur, que le serveur lit dans le jeton : on n'envoie

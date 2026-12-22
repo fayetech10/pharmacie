@@ -93,7 +93,7 @@
          nom, icône photo) et ses prestations se suivent sur la même page. Chaque partie apparaît
          dès que la précédente est remplie. Textes agrandis (07/10/2026 : lisibles par les agents
          de tous âges) : champs 16px, libellés 15px, listes à grandes options (.liste-lisible). -->
-    <div *ngIf="etape === 'saisie'" class="card anim-etape facturation-saisie">
+    <div *ngIf="etape === 'saisie'" class="card anim-etape facturation-saisie !overflow-visible">
       <div class="section-body flex flex-col gap-5 text-[15px]">
 
         <!-- ─── Date de prise en charge ───
@@ -247,7 +247,7 @@
             <span class="text-[15px] font-semibold text-text-primary">
               Prendre en photo la carte d'assuré <span class="text-warn">*</span>
             </span>
-            <app-photo-piece [compact]="true" libelle="Carte d'assuré" [obligatoire]="true"
+            <app-photo-piece [compact]="true" libelle="Carte d'assuré" cadrage="carte" [obligatoire]="true"
                              [image]="pieces.CARTE_ASSURE || null"
                              (imageChange)="onPiece('CARTE_ASSURE', $event)"
                              (sortiePage)="garderBrouillon()"></app-photo-piece>
@@ -356,7 +356,8 @@
           </div>
 
           <!-- Une ligne de plus sur demande (plus de ligne vide ajoutée d'elle-même) -->
-          <button type="button" class="btn btn-outline self-start max-sm:w-full max-sm:h-12" (click)="ajouterLigne()">
+          <button type="button" class="btn btn-outline relative z-10 self-start max-sm:w-full max-sm:min-h-[48px] max-sm:h-auto max-sm:py-2.5 max-sm:whitespace-normal max-sm:text-center"
+                  (click)="ajouterLigne()">
             <mat-icon>add</mat-icon> Ajouter une prestation
           </button>
 
@@ -374,13 +375,13 @@
 
           <!-- Ticket de caisse des contributifs (le patient paie sa part) : obligatoire pour valider
                depuis le 23/10/2026, sauf saisie sur lettre de garantie. -->
-          <div *ngIf="contributif" class="flex items-center justify-between gap-3 p-3 rounded-xl border border-border bg-white">
-            <span class="text-[15px] font-semibold text-text-primary">
+          <div *ngIf="contributif" class="relative flex items-center justify-between gap-3 p-3 rounded-xl border border-border bg-white">
+            <span class="min-w-0 flex-1 text-[15px] font-semibold text-text-primary">
               Ticket de caisse
               <span *ngIf="!surLettre" class="text-warn">*</span>
               <span *ngIf="surLettre" class="font-normal text-text-secondary">(facultatif)</span>
             </span>
-            <app-photo-piece [compact]="true" libelle="Ticket de caisse" [obligatoire]="!surLettre"
+            <app-photo-piece [compact]="true" libelle="Ticket de caisse" cadrage="ticket" [obligatoire]="!surLettre"
                              [image]="pieces.TICKET_CAISSE || null"
                              (imageChange)="onPiece('TICKET_CAISSE', $event)"
                              (sortiePage)="garderBrouillon()"></app-photo-piece>
@@ -396,17 +397,23 @@
         <!-- Bouton principal : « à compléter » s'il manque quelque chose (l'encadré ci-dessus
              l'explique), sinon la validation ; « Enregistrer — à compléter » juste après, pour
              garder le dossier ouvert à d'autres prestations (confirmé). -->
-        <div class="flex flex-col-reverse gap-3 pt-4 border-t border-border-light sm:flex-row sm:items-center">
-          <button type="button" class="btn btn-outline" *ngIf="!modeModification && !regimeImpose" (click)="changerDeRegime()">
+        <div class="relative z-10 flex flex-col-reverse gap-3 pt-4 border-t border-border-light sm:flex-row sm:items-center">
+          <button type="button" class="btn btn-outline max-sm:w-full max-sm:min-h-[48px] max-sm:h-auto max-sm:py-2.5 max-sm:whitespace-normal max-sm:text-center"
+                  *ngIf="!modeModification && !regimeImpose" (click)="changerDeRegime()">
             <mat-icon>arrow_back</mat-icon> Régime
           </button>
-          <button type="button" class="btn btn-outline" *ngIf="modeModification" (click)="annule.emit()">Annuler</button>
+          <button type="button" class="btn btn-outline max-sm:w-full max-sm:min-h-[48px] max-sm:h-auto max-sm:py-2.5 max-sm:whitespace-normal max-sm:text-center"
+                  *ngIf="modeModification" (click)="annule.emit()">Annuler</button>
           <ng-container *ngIf="regime && patientPret">
-            <button type="button" *ngIf="!manques.length" class="btn btn-outline max-sm:h-12 sm:order-2" [disabled]="enregistrement"
+            <button type="button" *ngIf="!manques.length"
+                    class="btn btn-outline max-sm:w-full max-sm:min-h-[48px] max-sm:h-auto max-sm:py-2.5 max-sm:whitespace-normal max-sm:text-center sm:order-2"
+                    [disabled]="enregistrement"
                     (click)="enregistrerPlusTard()" title="D'autres prestations à ajouter plus tard : le dossier reste « à compléter »">
               <mat-icon>bookmark_add</mat-icon> Enregistrer — à compléter
             </button>
-            <button type="button" class="btn btn-primary max-sm:h-12 sm:order-1 sm:ml-auto" [disabled]="enregistrement"
+            <button type="button"
+                    class="btn btn-primary max-sm:w-full max-sm:min-h-[48px] max-sm:h-auto max-sm:py-2.5 max-sm:whitespace-normal max-sm:text-center sm:order-1 sm:ml-auto"
+                    [disabled]="enregistrement"
                     (click)="enregistrer(manques.length > 0)">
               <mat-spinner *ngIf="enregistrement" diameter="18" class="!m-0"></mat-spinner>
               <mat-icon *ngIf="!enregistrement">{{ manques.length ? 'bookmark_add' : 'task_alt' }}</mat-icon>

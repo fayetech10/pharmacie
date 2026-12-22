@@ -980,9 +980,18 @@ mat-icon.inline-ic {
     min-height: 44px;
   }
 
-  /* Éviter tout débordement horizontal */
-  html, body, .app-layout, .main-content-wrapper {
-    max-width: 100vw;
+  /* Éviter tout débordement horizontal sans bloquer le scroll natif / sticky sur iOS Safari :
+     ne pas combiner height: 100% et overflow-x: clip sur html/body (bug WebKit de découpe et hit-testing). */
+  html, body {
+    height: auto;
+    min-height: 100%;
+    max-width: 100%;
+  }
+  .app-layout {
+    max-width: 100%;
+  }
+  .main-content-wrapper {
+    max-width: 100%;
     overflow-x: clip;
   }
 
@@ -1567,6 +1576,12 @@ button, a { transition: color var(--transition), background-color var(--transiti
     padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)) !important;
   }
 
+  /* Espace poste : laisser de la marge sous les boutons Valider / À compléter au-dessus
+     de la barre Safari flottante et de la barre d'accueil iPhone. */
+  .main-content-wrapper:not(.has-bottom-nav):has(app-espace-poste) > main {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
   .overflow-x-auto:has(> table.mobile-card-table),
   .overflow-x-auto:has(table.mobile-card-table) {
     overflow-x: visible !important;
@@ -2006,24 +2021,42 @@ button, a { transition: color var(--transition), background-color var(--transiti
   flex-shrink: 0;
   transition: background 0.15s ease;
 }
-/* Sur iOS, garder `overflow-x: clip` (jamais `visible` qui laisse la page déborder et
-   dézoomer sur iPhone) : `clip` empêche tout scroll horizontal sans bloquer `sticky`. */
+/* Sur iOS Safari, ne JAMAIS combiner `height: 100%` + `overflow-x: clip` sur `html`/`body`
+   ni `overflow: hidden` / `transform` sur une longue carte de formulaire contenant des champs :
+   cela déclenche un bug WebKit qui masque le bas de la page (libellés, boutons Valider /
+   À compléter) et décale les zones tactiles (ex. bouton « Ajouter une prestation »). */
 @supports (-webkit-touch-callout: none) {
   @media (max-width: 767.98px) {
     html:has(app-espace-poste),
-    body:has(app-espace-poste),
-    .app-layout:has(app-espace-poste),
+    body:has(app-espace-poste) {
+      height: auto !important;
+      min-height: 100% !important;
+      overflow-x: visible !important;
+    }
+
+    .app-layout:has(app-espace-poste) {
+      overflow-x: visible !important;
+    }
+
     .main-content-wrapper:has(app-espace-poste) {
       overflow-x: clip !important;
     }
 
     app-espace-poste .fade-in,
-    app-espace-poste .facturation-saisie {
-      animation: none;
+    app-espace-poste .facturation-saisie,
+    app-espace-poste .anim-etape {
+      animation: none !important;
+      transform: none !important;
     }
 
     app-espace-poste .facturation-saisie {
-      overflow: visible;
+      overflow: visible !important;
+    }
+
+    app-espace-poste .facturation-saisie button,
+    app-espace-poste .facturation-saisie .btn {
+      position: relative;
+      z-index: 1;
     }
 
     app-espace-poste .facturation-saisie input,

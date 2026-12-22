@@ -1,15 +1,26 @@
-import { AfterViewInit, Component, ElementRef, Inject, OnDestroy, ViewChild } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, HostListener, Inject, OnDestroy, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { canvasVersBlob, libererCanvas } from '../../core/utils/image-compression';
+import { ModeCadrage, RecadragePhotoComponent, ZoneNormalisee } from './recadrage-photo.component';
 
 export interface CameraDialogData {
   libelle: string;
   /** Appelé juste avant d'ouvrir l'appareil photo du téléphone (repli). */
   avantAppareilNatif: () => void;
+  /** Mode de cadrage guidé (carte d'assuré paysage ou ticket de caisse portrait). */
+  cadrage?: ModeCadrage;
+  /** Photo déjà prise (repli natif / galerie) à recadrer directement sans ouvrir la caméra. */
+  fichierInitial?: Blob;
 }
+
+type FormatTicket = 'court' | 'normal' | 'long';
+const RATIOS_TICKET: Record<FormatTicket, number> = { court: 0.85, normal: 0.56, long: 0.4 };
+const RATIO_CARTE = 1.6;
+/** Petite marge de sécurité ajoutée autour du cadre pour éviter de couper un bord. */
+const MARGE_SECURITE = 0.025;
 
 /** Caméra arrière retenue (à mise au point automatique), gardée pour les photos suivantes. */
 let cameraRetenue: string | undefined;
@@ -31,29 +42,46 @@ let cameraRetenue: string | undefined;
 @Component({
   selector: 'app-camera-dialog',
   standalone: true,
-  imports: [CommonModule, MatIconModule, MatProgressSpinnerModule],
+  imports: [CommonModule, MatIconModule, MatProgressSpinnerModule, RecadragePhotoComponent],
   template: `
-    <div class="cam">
-      <video #video class="cam-video" autoplay playsinline muted (loadeddata)="pret = true"
+    <div class="cam" #conteneur>
+      <video #video class="cam-video" autoplay playsinline muted
+             [style.visibility]="photoCapturee ? 'hidden' : 'visible'"
+             (loadeddata)="surVideoPrete()"
              (click)="mettreAuPoint($event)"></video>
       <input #natif type="file" accept="image/*" capture="environment" hidden
              (change)="photoNative($event)" (cancel)="relancer()">
 
-      <span *ngIf="pointFocus" class="cam-focus" [style.left.px]="pointFocus.x" [style.top.px]="pointFocus.y"></span>
+      <!-- Cadre de visée guidé (carte d'assuré ou ticket de caisse) -->
+      <div *ngIf="data.cadrage && pret && !erreur && !enPause && !photoCapturee && cadreVue as c"
+           class="cam-cadre-couche" aria-hidden="true">
+        <div class="cam-cadre" [style.left.px]="c.x" [style.top.px]="c.y"
+             [style.width.px]="c.w" [style.height.px]="c.h">
+          <span class="cam-corner nw"></span>
+          <span class="cam-corner ne"></span>
+          <span class="cam-corner sw"></span>
+          <span class="cam-corner se"></span>
+        </div>
+        <div class="cam-consigne" [style.top.px]="consigneTop(c)">
+          {{ consigneCadrage }}
+        </div>
+      </div>
 
-      <div class="cam-haut">
+      <span *ngIf="pointFocus && !photoCapturee" class="cam-focus" [style.left.px]="pointFocus.x" [style.top.px]="pointFocus.y"></span>
+
+      <div *ngIf="!photoCapturee" class="cam-haut">
         <span class="cam-titre">{{ data.libelle }}</span>
         <button type="button" class="cam-rond" (click)="fermer()" aria-label="Fermer la caméra">
           <mat-icon>close</mat-icon>
         </button>
       </div>
 
-      <div *ngIf="!pret && !erreur && !enPause" class="cam-centre">
+      <div *ngIf="!pret && !erreur && !enPause && !photoCapturee" class="cam-centre">
         <mat-spinner diameter="34"></mat-spinner>
         <p>Ouverture de la caméra…</p>
       </div>
 
-      <div *ngIf="erreur || enPause" class="cam-centre" [attr.role]="erreur ? 'alert' : null">
+      <div *ngIf="(erreur || enPause) && !photoCapturee" class="cam-centre" [attr.role]="erreur ? 'alert' : null">
         <mat-icon class="cam-icone">{{ erreur ? 'videocam_off' : 'pause_circle' }}</mat-icon>
         <p>{{ erreur || 'Caméra intégrée en pause.' }}</p>
         <button *ngIf="enPause && !erreur" type="button" class="cam-secours" (click)="relancer()">
@@ -64,19 +92,35 @@ let cameraRetenue: string | undefined;
         </button>
       </div>
 
-      <button *ngIf="torchDisponible && !erreur && !enPause" type="button" class="cam-rond cam-torche"
-              [class.allumee]="torcheAllumee" (click)="basculerTorche()"
+      <button *ngIf="torchDisponible && !erreur && !enPause && !photoCapturee" type="button" class="cam-rond cam-torche"
+              [class.allumee]="torcheAllumee" [class.avec-formats]="data.cadrage === 'ticket'" (click)="basculerTorche()"
               [attr.aria-label]="torcheAllumee ? 'Éteindre la lampe' : 'Allumer la lampe'">
         <mat-icon>{{ torcheAllumee ? 'flashlight_on' : 'flashlight_off' }}</mat-icon>
       </button>
 
-      <div *ngIf="!erreur && !enPause" class="cam-bas">
+      <div *ngIf="!erreur && !enPause && !photoCapturee" class="cam-bas">
+        <div *ngIf="data.cadrage === 'ticket' && pret" class="cam-formats" role="group" aria-label="Longueur du ticket">
+          <button type="button" [class.actif]="formatTicket === 'court'" (click)="changerFormatTicket('court')">Court</button>
+          <button type="button" [class.actif]="formatTicket === 'normal'" (click)="changerFormatTicket('normal')">Normal</button>
+          <button type="button" [class.actif]="formatTicket === 'long'" (click)="changerFormatTicket('long')">Long</button>
+        </div>
         <button type="button" class="cam-declencheur" [class.en-cours]="enCapture" [disabled]="!pret || enCapture"
                 (click)="prendre()" aria-label="Prendre la photo"><span></span></button>
         <button type="button" class="cam-lien" (click)="utiliserAppareilNatif(natif)">
           Appareil photo du téléphone
         </button>
       </div>
+
+      <!-- Étape de confirmation / recadrage fin -->
+      <app-recadrage-photo *ngIf="photoCapturee && data.cadrage" class="cam-recadrage"
+                           [source]="photoCapturee"
+                           [mode]="data.cadrage"
+                           [libelle]="data.libelle"
+                           [zoneInitiale]="zoneCapturee"
+                           (valider)="fermer($event)"
+                           (reprendre)="reprendrePhoto(natif)"
+                           (annuler)="fermer()">
+      </app-recadrage-photo>
     </div>
   `,
   styles: [`
@@ -97,6 +141,7 @@ let cameraRetenue: string | undefined;
       background: rgba(255,255,255,.18); color: #fff; }
     .cam-rond:hover { background: rgba(255,255,255,.32); }
     .cam-torche { position: absolute; right: 20px; bottom: 130px; background: rgba(255,255,255,.9); color: #1f2937; }
+    .cam-torche.avec-formats { bottom: 186px; }
     .cam-torche.allumee { background: #fbbf24; }
 
     .cam-centre { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(340px, 86vw);
@@ -119,9 +164,31 @@ let cameraRetenue: string | undefined;
     .cam-declencheur:disabled:not(.en-cours) { opacity: .4; }
     .cam-lien { border: 0; background: transparent; color: rgba(255,255,255,.85); font-size: 13px;
       text-decoration: underline; cursor: pointer; padding: 4px 8px; }
+
+    .cam-cadre-couche { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+    .cam-cadre { position: absolute; box-sizing: border-box; border-radius: 10px;
+      border: 1.5px solid rgba(255,255,255,.65); box-shadow: 0 0 0 9999px rgba(0,0,0,.56); }
+    .cam-corner { position: absolute; width: 22px; height: 22px; border: 0 solid #34d399; }
+    .cam-corner.nw { top: -2px; left: -2px; border-top-width: 4px; border-left-width: 4px; border-top-left-radius: 10px; }
+    .cam-corner.ne { top: -2px; right: -2px; border-top-width: 4px; border-right-width: 4px; border-top-right-radius: 10px; }
+    .cam-corner.sw { bottom: -2px; left: -2px; border-bottom-width: 4px; border-left-width: 4px; border-bottom-left-radius: 10px; }
+    .cam-corner.se { bottom: -2px; right: -2px; border-bottom-width: 4px; border-right-width: 4px; border-bottom-right-radius: 10px; }
+    .cam-consigne { position: absolute; left: 50%; transform: translate(-50%, -100%); max-width: 88vw;
+      padding: 6px 12px; border-radius: 999px; background: rgba(0,0,0,.68); color: #fff;
+      font-size: 12.5px; font-weight: 600; text-align: center; white-space: nowrap; }
+
+    .cam-formats { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px;
+      background: rgba(255,255,255,.16); backdrop-filter: blur(8px); }
+    .cam-formats button { min-height: 32px; padding: 0 12px; border: 0; border-radius: 999px;
+      background: transparent; color: rgba(255,255,255,.85); font-size: 12.5px; font-weight: 600;
+      cursor: pointer; touch-action: manipulation; }
+    .cam-formats button.actif { background: #10b981; color: #fff; }
+
+    .cam-recadrage { position: absolute; inset: 0; z-index: 10; }
   `]
 })
 export class CameraDialogComponent implements AfterViewInit, OnDestroy {
+  @ViewChild('conteneur') conteneurRef?: ElementRef<HTMLDivElement>;
   @ViewChild('video') videoRef!: ElementRef<HTMLVideoElement>;
 
   pret = false;
@@ -134,9 +201,17 @@ export class CameraDialogComponent implements AfterViewInit, OnDestroy {
   /** Point touché pour la mise au point (cercle affiché un instant). */
   pointFocus: { x: number; y: number } | null = null;
 
+  /** Cadre de visée affiché sur la vidéo en direct (en pixels du conteneur). */
+  cadreVue: { x: number; y: number; w: number; h: number } | null = null;
+  formatTicket: FormatTicket = 'normal';
+  /** Photo capturée en attente de validation / recadrage fin. */
+  photoCapturee: Blob | null = null;
+  zoneCapturee?: ZoneNormalisee;
+
   private flux: MediaStream | null = null;
   private detruit = false;
   private minuterieFocus?: ReturnType<typeof setTimeout>;
+  private origineNative = false;
 
   constructor(
     @Inject(MAT_DIALOG_DATA) public data: CameraDialogData,
@@ -144,7 +219,38 @@ export class CameraDialogComponent implements AfterViewInit, OnDestroy {
   ) {}
 
   ngAfterViewInit() {
+    if (this.data.fichierInitial && this.data.cadrage) {
+      this.origineNative = true;
+      this.photoCapturee = this.data.fichierInitial;
+      this.zoneCapturee = undefined;
+      return;
+    }
     void this.demarrer();
+  }
+
+  @HostListener('window:resize')
+  surRedimensionnement() {
+    this.calculerCadre();
+  }
+
+  surVideoPrete() {
+    this.pret = true;
+    this.calculerCadre();
+  }
+
+  changerFormatTicket(format: FormatTicket) {
+    this.formatTicket = format;
+    this.calculerCadre();
+  }
+
+  get consigneCadrage(): string {
+    return this.data.cadrage === 'ticket'
+      ? 'Placez le ticket de caisse dans le cadre'
+      : "Placez la carte d'assuré dans le cadre";
+  }
+
+  consigneTop(cadre: { y: number }): number {
+    return Math.max(96, cadre.y - 10);
   }
 
   ngOnDestroy() {
@@ -157,11 +263,12 @@ export class CameraDialogComponent implements AfterViewInit, OnDestroy {
     this.dialogRef.close(photo);
   }
 
-  /** Prend la photo : l'image entière de la caméra, telle quelle. */
+  /** Prend la photo : si un cadrage est actif, ouvre l'aperçu pré-recadré sur le cadre de visée. */
   async prendre() {
     const video = this.videoRef.nativeElement;
     if (!video.videoWidth || !video.videoHeight || this.enCapture) return;
     this.enCapture = true;
+    const zone = this.data.cadrage ? this.zoneDepuisCadre(video) : undefined;
     const image = document.createElement('canvas');
     image.width = video.videoWidth;
     image.height = video.videoHeight;
@@ -170,12 +277,37 @@ export class CameraDialogComponent implements AfterViewInit, OnDestroy {
       if (!ctx) throw new Error('Canvas non supporté');
       ctx.drawImage(video, 0, 0, image.width, image.height);
       try { navigator.vibrate?.(60); } catch { /* vibration optionnelle */ }
-      this.fermer(await canvasVersBlob(image, 'image/jpeg', 0.95));
+      const blob = await canvasVersBlob(image, 'image/jpeg', 0.94);
+      if (this.data.cadrage) {
+        this.origineNative = false;
+        this.zoneCapturee = zone;
+        this.photoCapturee = blob;
+        this.enCapture = false;
+      } else {
+        this.fermer(blob);
+      }
     } catch {
       this.enCapture = false;
       this.erreur = 'La photo n\'a pas pu être prise.';
     } finally {
       libererCanvas(image);
+    }
+  }
+
+  reprendrePhoto(entreeNative: HTMLInputElement) {
+    this.photoCapturee = null;
+    this.zoneCapturee = undefined;
+    if (this.data.fichierInitial) {
+      // Ouvert directement pour recadrer une photo native / galerie : fermer pour laisser reprendre.
+      this.fermer();
+      return;
+    }
+    if (this.origineNative || this.enPause || this.erreur) {
+      this.origineNative = false;
+      if (this.erreur) this.utiliserAppareilNatif(entreeNative);
+      else this.relancer();
+    } else {
+      this.calculerCadre();
     }
   }
 
@@ -224,8 +356,17 @@ export class CameraDialogComponent implements AfterViewInit, OnDestroy {
     const entree = evenement.target as HTMLInputElement;
     const fichier = entree.files?.[0];
     entree.value = '';
-    if (fichier) this.fermer(fichier);
-    else this.relancer();
+    if (fichier) {
+      if (this.data.cadrage) {
+        this.origineNative = true;
+        this.zoneCapturee = undefined;
+        this.photoCapturee = fichier;
+      } else {
+        this.fermer(fichier);
+      }
+    } else {
+      this.relancer();
+    }
   }
 
   /** Allume/éteint la lampe torche (si l'appareil l'expose). */
@@ -277,6 +418,65 @@ export class CameraDialogComponent implements AfterViewInit, OnDestroy {
     this.flux = null;
     this.torchDisponible = false;
     this.torcheAllumee = false;
+  }
+
+  /** Calcule le rectangle vidéo réellement visible avec `object-fit: contain`. */
+  private boiteVideo(video: HTMLVideoElement): { ox: number; oy: number; rw: number; rh: number; vw: number; vh: number } | null {
+    if (!video.videoWidth || !video.videoHeight) return null;
+    const rect = video.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    const echelle = Math.min(rect.width / video.videoWidth, rect.height / video.videoHeight);
+    const rw = video.videoWidth * echelle;
+    const rh = video.videoHeight * echelle;
+    return {
+      ox: (rect.width - rw) / 2,
+      oy: (rect.height - rh) / 2,
+      rw,
+      rh,
+      vw: rect.width,
+      vh: rect.height
+    };
+  }
+
+  private calculerCadre() {
+    if (!this.data.cadrage || !this.videoRef?.nativeElement) {
+      this.cadreVue = null;
+      return;
+    }
+    const bv = this.boiteVideo(this.videoRef.nativeElement);
+    if (!bv) return;
+    const ratio = this.data.cadrage === 'ticket' ? RATIOS_TICKET[this.formatTicket] : RATIO_CARTE;
+    const hautMin = Math.max(bv.oy + 16, 118);
+    const basMax = Math.min(bv.oy + bv.rh - 12, bv.vh - (this.data.cadrage === 'ticket' ? 186 : 148));
+    const gaucheMin = Math.max(bv.ox + 16, 16);
+    const droiteMax = Math.min(bv.ox + bv.rw - 16, bv.vw - 16);
+    const availW = Math.max(80, (droiteMax - gaucheMin) * 0.94);
+    const availH = Math.max(80, (basMax - hautMin) * 0.92);
+
+    let w = availW;
+    let h = w / ratio;
+    if (h > availH) {
+      h = availH;
+      w = h * ratio;
+    }
+    this.cadreVue = {
+      x: gaucheMin + (droiteMax - gaucheMin - w) / 2,
+      y: hautMin + (basMax - hautMin - h) / 2,
+      w,
+      h
+    };
+  }
+
+  private zoneDepuisCadre(video: HTMLVideoElement): ZoneNormalisee | undefined {
+    if (!this.cadreVue) return undefined;
+    const bv = this.boiteVideo(video);
+    if (!bv) return undefined;
+    const c = this.cadreVue;
+    const x = Math.max(0, (c.x - bv.ox) / bv.rw - MARGE_SECURITE);
+    const y = Math.max(0, (c.y - bv.oy) / bv.rh - MARGE_SECURITE);
+    const droite = Math.min(1, (c.x + c.w - bv.ox) / bv.rw + MARGE_SECURITE);
+    const bas = Math.min(1, (c.y + c.h - bv.oy) / bv.rh + MARGE_SECURITE);
+    return { x, y, w: Math.max(0.12, droite - x), h: Math.max(0.12, bas - y) };
   }
 }
 

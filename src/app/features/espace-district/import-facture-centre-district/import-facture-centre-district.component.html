@@ -69,7 +69,12 @@
 </section>
 
 <section *ngIf="resultat as r" role="status" class="card mt-4">
-  <div class="section-body text-success font-semibold">
-    Facture de {{ r.structureNom }} importée et soumise au district pour contrôle.
+  <div class="section-body flex flex-wrap items-center justify-between gap-3">
+    <span class="text-success font-semibold">
+      Facture de {{ r.structureNom }} ({{ mois[moisChoisi] }} {{ anneeChoisie }}) importée et soumise au district pour contrôle.
+    </span>
+    <button type="button" class="btn btn-outline" (click)="voirDansConsolidation()">
+      <mat-icon>stacked_bar_chart</mat-icon> Voir dans la consolidation
+    </button>
   </div>
 </section>
