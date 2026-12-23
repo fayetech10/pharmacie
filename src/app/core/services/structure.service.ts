@@ -330,6 +330,16 @@ export class StructureService {
     }
     return this.api.get<FactureStructure[]>('/factures-structure/postes-rattaches', { params: queryParams });
   }
+
+  getFacturesAutresRegimes(params?: { mois?: number; annee?: number; regime?: string }): Observable<FactureStructure[]> {
+    let queryParams = new HttpParams();
+    if (params) {
+      if (params.mois) queryParams = queryParams.set('mois', params.mois.toString());
+      if (params.annee) queryParams = queryParams.set('annee', params.annee.toString());
+      if (params.regime) queryParams = queryParams.set('regime', params.regime);
+    }
+    return this.api.get<FactureStructure[]>('/factures-structure/postes-rattaches/autres-regimes', { params: queryParams });
+  }
   /*
    * Retraits (patient, prestation, dossier) : la facture à jour, ou `null` quand, vidée de sa
    * dernière prestation, elle a été supprimée par le serveur (23/10/2026).

@@ -26,7 +26,7 @@ import { ImportFactureCentreDistrictComponent } from './import-facture-centre-di
   templateUrl: './espace-district.component.html'
 })
 export class EspaceDistrictComponent implements OnInit {
-  /** 0 = Consolidation · 1 = Structures · 2 = Factures des postes · 3 = Import des centres */
+  /** 0 = Consolidation · 1 = Structures · 2 = Factures 0-5 ans · 3 = Import des centres · 4 = Suivi des autres régimes */
   selectedTab = 0;
   districtNom = '';
 
@@ -43,7 +43,7 @@ export class EspaceDistrictComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(params => {
         const tab = +(params.get('tab') ?? 0);
-        this.selectedTab = tab >= 0 && tab <= 3 ? tab : 0;
+        this.selectedTab = tab >= 0 && tab <= 4 ? tab : 0;
       });
   }
 

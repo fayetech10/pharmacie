@@ -8,7 +8,7 @@
 
   <app-page-header>
     <div page-header-title>
-      <h1>{{ posteId ? nomPosteCourant : 'Factures des postes et centres du district' }}</h1>
+      <h1>{{ posteId ? nomPosteCourant : (mode === 'zero_cinq_ans' ? 'Factures 0-5 ans' : (mode === 'autres_regimes_observation' ? 'Suivi des autres régimes' : 'Factures des postes et centres du district')) }}</h1>
     </div>
     <div class="page-head-actions flex items-center gap-2" page-header-actions>
       <button type="button" class="btn btn-outline btn-sm" *ngIf="filtresActifs" (click)="reinitialiser()">
@@ -82,10 +82,11 @@
       </button>
     </div>
 
-    <select class="filter-field h-10 px-3 rounded-lg border border-border bg-field-bg text-[14px]"
+    <select *ngIf="mode !== 'zero_cinq_ans'"
+            class="filter-field h-10 px-3 rounded-lg border border-border bg-field-bg text-[14px]"
             [(ngModel)]="filterRegime" (ngModelChange)="load()">
       <option value="">Tous les régimes</option>
-      <option *ngFor="let r of regimeOptions" [value]="r">{{ regimeLabels[r] }}</option>
+      <option *ngFor="let r of regimeOptionsFiltrees" [value]="r">{{ regimeLabels[r] }}</option>
     </select>
     <select class="filter-field h-10 px-3 rounded-lg border border-border bg-field-bg text-[14px]"
             [(ngModel)]="filterMois" (ngModelChange)="load()">
@@ -138,17 +139,19 @@
                        border-b border-border-light last:border-b-0 cursor-pointer transition-colors hover:bg-field">
           <div class="section-icon shrink-0"><mat-icon>medical_services</mat-icon></div>
           <span class="min-w-0 flex-1">
-            <strong class="block text-[15px] text-text-primary">{{ p.posteNom }}</strong>
-            <span class="block text-[13px] text-text-secondary">
+            <strong class="block text-[13.5px] font-semibold text-text-primary">{{ p.posteNom }}</strong>
+            <span class="block text-[12px] text-text-secondary">
               {{ p.nbFactures }} facture{{ p.nbFactures > 1 ? 's' : '' }}
             </span>
           </span>
-          <span *ngIf="p.nbATraiter" class="px-2.5 py-1 rounded-full text-[12px] font-bold bg-amber-100 text-amber-800 whitespace-nowrap">
+          <div *ngIf="mode === 'autres_regimes_observation'" class="flex flex-wrap items-center gap-1.5">
+            <app-status-badge *ngFor="let st of statutsDe(p)" [statut]="st"></app-status-badge>
+          </div>
+          <span *ngIf="mode !== 'autres_regimes_observation' && p.nbATraiter" class="px-2.5 py-1 rounded-full text-[11.5px] font-bold bg-amber-100 text-amber-800 whitespace-nowrap">
             {{ p.nbATraiter }} à valider
           </span>
           <span class="text-right whitespace-nowrap">
-            <strong class="block text-[15px] text-primary">{{ p.totalSencsu | number:'1.0-0':'fr' }} F</strong>
-            <small class="block text-[12px] text-text-secondary">part SEN-CSU</small>
+            <strong class="block text-[13.5px] font-semibold text-primary">{{ p.totalSencsu | number:'1.0-0':'fr' }} F</strong>
           </span>
           <mat-icon class="!text-xl !w-5 !h-5 text-text-muted shrink-0">chevron_right</mat-icon>
         </button>

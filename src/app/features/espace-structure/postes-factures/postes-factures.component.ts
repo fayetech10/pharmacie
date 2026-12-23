@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, ViewChild, inject } from '@angular/core';
+import { Component, DestroyRef, Input, OnInit, ViewChild, inject } from '@angular/core';
 import { anneesDisponibles } from '../../../core/utils/annees';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -12,7 +12,7 @@ import { catchError, map } from 'rxjs/operators';
 import { StructureService } from '../../../core/services/structure.service';
 import { ConfirmService } from '../../../core/services/confirm.service';
 import { FactureStructure } from '../../../core/models/structure.model';
-import { REGIME_LABELS, REGIME_OPTIONS } from '../../../core/models/bcsu.model';
+import { Regime, REGIME_LABELS, REGIME_OPTIONS } from '../../../core/models/bcsu.model';
 import { StatusBadgeComponent } from '../../../shared/status-badge/status-badge.component';
 import { RegimeBadgeComponent } from '../../../shared/regime-badge/regime-badge.component';
 import { apparenceStatut } from '../../../core/models/statuts';
@@ -75,8 +75,25 @@ import { PageHeaderComponent } from '../../../shared/page-header/page-header.com
   templateUrl: './postes-factures.component.html'
 })
 export class PostesFacturesComponent implements OnInit {
+  @Input() mode: 'tous' | 'zero_cinq_ans' | 'autres_regimes_observation' = 'tous';
   readonly regimeLabels = REGIME_LABELS;
   readonly regimeOptions = REGIME_OPTIONS;
+
+  get regimeOptionsFiltrees(): Regime[] {
+    return this.mode === 'autres_regimes_observation'
+      ? this.regimeOptions.filter(r => r !== Regime.ZERO_CINQ_ANS)
+      : this.regimeOptions;
+  }
+
+  statutsDe(p: PosteBlock): string[] {
+    const vus = new Set<string>();
+    for (const per of p.periodes) {
+      for (const f of per.factures) {
+        if (f.statut) vus.add(f.statut);
+      }
+    }
+    return Array.from(vus);
+  }
   readonly moisNoms = ['', 'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin',
     'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
   readonly mois = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
@@ -126,6 +143,9 @@ export class PostesFacturesComponent implements OnInit {
   ) {}
 
   ngOnInit() {
+    if (this.mode === 'autres_regimes_observation' && !this.filterRegime) {
+      this.filterRegime = Regime.CONTRIBUTIF;
+    }
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       this.posteId = params.get('poste');
       this.etatRetour = this.posteId ? this.etatListe.reprendre('postes-factures:' + this.posteId) : undefined;
@@ -164,7 +184,10 @@ export class PostesFacturesComponent implements OnInit {
     if (this.filterAnnee > 0) params.annee = this.filterAnnee;
     if (this.filterRegime) params.regime = this.filterRegime;
 
-    this.structureService.getFacturesPostes(params).subscribe({
+    const appel = this.mode === 'autres_regimes_observation'
+      ? this.structureService.getFacturesAutresRegimes(params)
+      : this.structureService.getFacturesPostes(params);
+    appel.subscribe({
       next: (factures) => {
         this.allFactures = factures || [];
         this.appliquerFiltres();
@@ -180,7 +203,12 @@ export class PostesFacturesComponent implements OnInit {
   /** Recherche / filtre « à traiter » : recalcul local, sans appel serveur. */
   appliquerFiltres() {
     const q = this.recherche.trim().toLowerCase();
-    const parStatut = this.allFactures.filter(f => !this.seulementATraiter || f.statut === STATUT_A_TRAITER);
+    const parMode = this.allFactures.filter(f => {
+      if (this.mode === 'zero_cinq_ans') return f.regime === Regime.ZERO_CINQ_ANS;
+      if (this.mode === 'autres_regimes_observation') return f.regime !== Regime.ZERO_CINQ_ANS;
+      return true;
+    });
+    const parStatut = parMode.filter(f => !this.seulementATraiter || f.statut === STATUT_A_TRAITER);
     this.tousLesPostes = this.construire(parStatut);
     // La recherche porte sur le nom du poste : elle ne trie que la liste des postes.
     this.postes = q ? this.tousLesPostes.filter(p => (p.posteNom || '').toLowerCase().includes(q)) : this.tousLesPostes;

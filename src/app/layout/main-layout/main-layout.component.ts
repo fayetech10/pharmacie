@@ -322,8 +322,9 @@ export class MainLayoutComponent implements OnInit {
       const siege = this.authService.aCapaciteDistrict()
         ? [
             { label: 'Consolidation district', icon: 'stacked_bar_chart', link: '/dashboard/espace-district', tab: 0, group: 'District' },
-            { label: 'Factures postes et centres', icon: 'medical_services', link: '/dashboard/espace-district', tab: 2, group: 'District' },
-            { label: 'Importer une facture de centre', icon: 'upload_file', link: '/dashboard/espace-district', tab: 3, group: 'District' }
+            { label: 'Factures 0-5 ans', icon: 'medical_services', link: '/dashboard/espace-district', tab: 2, group: 'District' },
+            { label: 'Importer une facture de centre', icon: 'upload_file', link: '/dashboard/espace-district', tab: 3, group: 'District' },
+            { label: 'Suivi des autres régimes', icon: 'visibility', link: '/dashboard/espace-district', tab: 4, group: 'District' }
           ]
         : [];
       return [
@@ -348,9 +349,10 @@ export class MainLayoutComponent implements OnInit {
       return [
         { label: 'Tableau de bord', tooltip: 'Tableau de bord & Consolidation District', icon: 'space_dashboard', link: '/dashboard/espace-district', tab: 0, group: 'Général' },
         { label: 'Structures sanitaires', icon: 'local_hospital', link: '/dashboard/espace-district', tab: 1, group: 'Général' },
-        // Contrôle des factures des postes de santé : réservé au district (08/10/2026).
-        { label: 'Factures postes et centres', icon: 'medical_services', link: '/dashboard/espace-district', tab: 2, group: 'Général' },
-        { label: 'Importer une facture de centre', icon: 'upload_file', link: '/dashboard/espace-district', tab: 3, group: 'Général' }
+        // Contrôle des factures 0-5 ans des postes de santé : réservé au district (08/10/2026).
+        { label: 'Factures 0-5 ans', icon: 'medical_services', link: '/dashboard/espace-district', tab: 2, group: 'Général' },
+        { label: 'Importer une facture de centre', icon: 'upload_file', link: '/dashboard/espace-district', tab: 3, group: 'Général' },
+        { label: 'Suivi des autres régimes', icon: 'visibility', link: '/dashboard/espace-district', tab: 4, group: 'Général' }
       ];
     }
     // ADMIN : toutes les destinations avec tableau de bord en tête
