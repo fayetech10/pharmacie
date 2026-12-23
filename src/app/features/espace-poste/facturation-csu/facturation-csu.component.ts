@@ -121,12 +121,13 @@ function prestationsDuPoste(tarifs: TarifHorsCsu[] | null | undefined): TarifHor
  * forfait, parts) à l'enregistrement.</p>
  */
 import { PageHeaderComponent } from '../../../shared/page-header/page-header.component';
+import { QrScannerComponent } from '../../../shared/qr-scanner/qr-scanner.component';
 
 @Component({
   selector: 'app-facturation-csu-poste',
   standalone: true,
   imports: [ChampDateComponent, CommonModule, FormsModule, MatIconModule, MatSnackBarModule,
-    MatProgressSpinnerModule, MatDialogModule, PhotoPieceComponent, PageHeaderComponent],
+    MatProgressSpinnerModule, MatDialogModule, PhotoPieceComponent, PageHeaderComponent, QrScannerComponent],
   host: { class: 'block scroll-mt-[calc(128px_+_env(safe-area-inset-top,0px))] md:scroll-mt-6' },
   templateUrl: './facturation-csu.component.html'
 })
@@ -472,6 +473,24 @@ export class FacturationCsuPosteComponent implements OnInit, OnDestroy {
   }
 
   // ══════════════════════════ étape 1 : identification ══════════════════════════
+
+  /** Le QR de la carte contient généralement une URL avec le paramètre « code ». */
+  onQrCarteScanne(contenu: string) {
+    let code = contenu.trim();
+    try {
+      const url = new URL(code);
+      code = ['http:', 'https:'].includes(url.protocol) ? (url.searchParams.get('code') || '') : '';
+    } catch {
+      // Certains QR contiennent directement le matricule.
+    }
+    code = code.trim().toUpperCase();
+    if (!/^[A-Z0-9][A-Z0-9-]{2,39}$/.test(code)) {
+      this.snackBar.open('QR code non reconnu. Saisissez le matricule ou scannez une carte CSU.', 'Fermer', { duration: 4500 });
+      return;
+    }
+    this.codeImmatriculation = code;
+    this.verifierEligibilite();
+  }
 
   /** Interroge le système de gestion des assurés avec le code d'immatriculation. */
   verifierEligibilite() {

@@ -125,14 +125,19 @@
           <!-- Régimes à carte : le code d'immatriculation, contrôlé avant tout le reste -->
           <ng-container *ngIf="carteRequise && !verification">
             <form (ngSubmit)="verifierEligibilite()" class="flex flex-col sm:flex-row gap-3 sm:items-end">
-              <label class="flex flex-col gap-1.5 flex-1 text-[15px] font-semibold text-text-secondary">
-                Code d'immatriculation
-                <input name="code" [(ngModel)]="codeImmatriculation" autocomplete="off" autocapitalize="characters"
-                       autocorrect="off" spellcheck="false" enterkeyhint="search"
-                       placeholder="Ex. V8658Y2605" [disabled]="controleEnCours"
-                       class="h-12 px-3 rounded-lg border border-border bg-field-bg text-[16px] font-mono tracking-wide uppercase text-text-primary">
-              </label>
-              <button type="submit" class="btn btn-primary h-12" [disabled]="controleEnCours || !codeImmatriculation.trim()">
+              <div class="flex flex-col gap-1.5 flex-1">
+                <label for="code-immatriculation" class="text-[15px] font-semibold text-text-secondary">
+                  Code d'immatriculation
+                </label>
+                <div class="flex items-stretch gap-2">
+                  <input id="code-immatriculation" name="code" [(ngModel)]="codeImmatriculation" autocomplete="off" autocapitalize="characters"
+                         autocorrect="off" spellcheck="false" enterkeyhint="search"
+                         placeholder="Ex. V8658Y2605" [disabled]="controleEnCours"
+                         class="h-12 flex-1 min-w-0 px-3 rounded-lg border border-border bg-field-bg text-[16px] font-mono tracking-wide uppercase text-text-primary">
+                  <app-qr-scanner *ngIf="!controleEnCours" (scanned)="onQrCarteScanne($event)"></app-qr-scanner>
+                </div>
+              </div>
+              <button *ngIf="codeImmatriculation.trim()" type="submit" class="btn btn-primary h-12" [disabled]="controleEnCours">
                 <mat-spinner *ngIf="controleEnCours" diameter="18" class="!m-0"></mat-spinner>
                 <mat-icon *ngIf="!controleEnCours">verified_user</mat-icon>
                 {{ controleEnCours ? 'Contrôle en cours…' : 'Contrôler l\'éligibilité' }}
@@ -141,33 +146,49 @@
 
             <!-- Carte expirée / non valide : blocage -->
             <div *ngIf="refus" role="alert"
-                 class="p-4 rounded-lg border-2 border-red-300 bg-red-50 text-red-800">
-              <div class="flex items-start gap-3">
-                <mat-icon class="shrink-0 !text-[28px] !w-7 !h-7">block</mat-icon>
-                <div class="min-w-0">
-                  <strong class="block text-[15px]">{{ refus }}</strong>
-                  <span *ngIf="carte" class="block mt-1 text-[13px]">
-                    {{ carte.prenom }} {{ carte.nom }} · {{ carte.codeImmatriculation }}
-                    <ng-container *ngIf="carte.dateFin"> · validité jusqu'au {{ dateFr(carte.dateFin) }}</ng-container>
-                  </span>
-                  <span *ngIf="!refusDeCategorie" class="block mt-1 text-[12.5px]">Le bénéficiaire doit renouveler sa carte auprès de sa mutuelle avant toute prise en charge CSU.</span>
+                 class="p-4 sm:p-5 rounded-xl border border-red-200 border-l-4 border-l-red-500 bg-gradient-to-r from-red-50 to-rose-50/50 text-red-950 shadow-sm">
+              <div class="flex items-start gap-3.5">
+                <span class="w-10 h-10 rounded-full bg-red-100 text-red-600 flex items-center justify-center shrink-0 mt-0.5">
+                  <mat-icon class="!text-[22px] !w-[22px] !h-[22px]">block</mat-icon>
+                </span>
+                <div class="min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <strong class="text-[15px] font-bold text-red-900">{{ refus }}</strong>
+                  </div>
+                  <div *ngIf="carte" class="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5 text-[13px] text-red-800">
+                    <span class="font-semibold">{{ carte.prenom }} {{ carte.nom }}</span>
+                    <span class="text-red-300">•</span>
+                    <span class="font-mono text-[12.5px] bg-white/80 px-1.5 py-0.5 rounded border border-red-200/70">{{ carte.codeImmatriculation }}</span>
+                    <ng-container *ngIf="carte.dateFin">
+                      <span class="text-red-300">•</span>
+                      <span>Validité jusqu'au <strong>{{ dateFr(carte.dateFin) }}</strong></span>
+                    </ng-container>
+                  </div>
+                  <div *ngIf="!refusDeCategorie" class="mt-2.5 px-3 py-2 rounded-lg bg-white/75 border border-red-200/70 text-[12.5px] text-red-800 flex items-start gap-2">
+                    <mat-icon class="!text-[16px] !w-4 !h-4 text-red-600 shrink-0 mt-0.5">info</mat-icon>
+                    <span>Le bénéficiaire doit renouveler sa carte auprès de sa mutuelle avant toute prise en charge CSU.</span>
+                  </div>
                   <!-- Carte valide d'une autre catégorie (classique ↔ BSF / CEC) : refus, pas d'avertissement (19/10/2026). -->
-                  <span *ngIf="refusDeCategorie" class="block mt-1 text-[12.5px]">Revenez au choix du régime (bouton « Régime » en bas) et
-                    prenez celui de la carte, ou saisissez un autre code.</span>
+                  <div *ngIf="refusDeCategorie" class="mt-2.5 px-3 py-2 rounded-lg bg-white/75 border border-red-200/70 text-[12.5px] text-red-800 flex items-start gap-2">
+                    <mat-icon class="!text-[16px] !w-4 !h-4 text-red-600 shrink-0 mt-0.5">info</mat-icon>
+                    <span>Revenez au choix du régime (bouton « Régime » en bas) et prenez celui de la carte, ou saisissez un autre code.</span>
+                  </div>
                 </div>
               </div>
             </div>
 
             <!-- Système injoignable : seule dérogation -->
             <div *ngIf="siteEnPanne" role="alert"
-                 class="p-4 rounded-lg border border-amber-200 bg-amber-50 text-amber-900">
-              <div class="flex items-start gap-3">
-                <mat-icon class="shrink-0">cloud_off</mat-icon>
-                <div class="min-w-0">
-                  <strong class="block text-[14px]">Le système de gestion des assurés est injoignable.</strong>
-                  <span class="block mt-1 text-[13px]">Réessayez dans un instant. En cas de panne persistante, vous pouvez
+                 class="p-4 sm:p-5 rounded-xl border border-amber-200 border-l-4 border-l-amber-500 bg-gradient-to-r from-amber-50 to-orange-50/40 text-amber-950 shadow-sm">
+              <div class="flex items-start gap-3.5">
+                <span class="w-10 h-10 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 mt-0.5">
+                  <mat-icon class="!text-[22px] !w-[22px] !h-[22px]">cloud_off</mat-icon>
+                </span>
+                <div class="min-w-0 flex-1">
+                  <strong class="block text-[15px] font-bold text-amber-900">Le système de gestion des assurés est injoignable.</strong>
+                  <span class="block mt-1 text-[13px] text-amber-800 leading-relaxed">Réessayez dans un instant. En cas de panne persistante, vous pouvez
                     saisir le patient à la main : la facture portera la mention « carte non vérifiée ».</span>
-                  <div class="flex flex-wrap gap-2 mt-3">
+                  <div class="flex flex-wrap gap-2 mt-3.5">
                     <button type="button" class="btn btn-sm btn-outline" (click)="verifierEligibilite()">
                       <mat-icon>refresh</mat-icon> Réessayer
                     </button>
@@ -293,18 +314,26 @@
             </ng-container>
             <ng-container *ngTemplateOutlet="champsIdentite"></ng-container>
             <div *ngIf="alerteAge" role="alert"
-                 class="flex items-start gap-2 py-2.5 px-3 rounded-lg bg-warn-light text-warn text-[13px]">
-              <mat-icon class="shrink-0 !text-xl !w-5 !h-5">error_outline</mat-icon>{{ alerteAge }}
+                 class="flex items-center gap-3 py-3 px-4 rounded-xl border border-red-200 border-l-4 border-l-red-500 bg-gradient-to-r from-red-50 to-rose-50/50 text-red-900 text-[13px] shadow-sm">
+              <span class="w-8 h-8 rounded-full bg-red-100 text-red-600 flex items-center justify-center shrink-0">
+                <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">error_outline</mat-icon>
+              </span>
+              <span class="font-medium">{{ alerteAge }}</span>
             </div>
           </ng-container>
 
           <div *ngIf="incoherenceCategorie"
-               class="flex items-start gap-2 py-2.5 px-3 rounded-lg border border-amber-200 bg-amber-50 text-amber-900 text-[13px]">
-            <mat-icon class="shrink-0 !text-xl !w-5 !h-5">info</mat-icon>{{ incoherenceCategorie }}
+               class="flex items-center gap-3 py-3 px-4 rounded-xl border border-amber-200 border-l-4 border-l-amber-500 bg-gradient-to-r from-amber-50 to-orange-50/40 text-amber-950 text-[13px] shadow-sm">
+            <span class="w-8 h-8 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+              <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">info</mat-icon>
+            </span>
+            <span class="font-medium">{{ incoherenceCategorie }}</span>
           </div>
           <div *ngIf="surLettre"
-               class="flex items-start gap-3 py-3 px-4 rounded-lg bg-primary-light text-primary text-[13.5px]">
-            <mat-icon class="shrink-0">description</mat-icon>
+               class="flex items-center gap-3 py-3 px-4 rounded-xl border border-primary/25 border-l-4 border-l-primary bg-primary-light/70 text-primary text-[13.5px] shadow-sm">
+            <span class="w-8 h-8 rounded-full bg-white/80 text-primary flex items-center justify-center shrink-0">
+              <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">description</mat-icon>
+            </span>
             <span>Patient identifié par la lettre de garantie <strong>{{ surLettre }}</strong> : son nom fait foi et
               n'est pas modifiable.</span>
           </div>

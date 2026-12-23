@@ -24,7 +24,7 @@ import jsQR from 'jsqr';
       <div class="qr-panel">
         <div class="qr-stage" [class.qr-hidden]="!!error">
           <video #video class="qr-video" autoplay playsinline muted></video>
-          <div class="qr-frame">
+          <div #cadre class="qr-frame">
             <span class="qr-corner tl"></span>
             <span class="qr-corner tr"></span>
             <span class="qr-corner bl"></span>
@@ -128,6 +128,7 @@ import jsQR from 'jsqr';
 export class QrScannerComponent implements OnDestroy {
   @Output() scanned = new EventEmitter<string>();
   @ViewChild('video') videoRef?: ElementRef<HTMLVideoElement>;
+  @ViewChild('cadre') cadreRef?: ElementRef<HTMLElement>;
 
   open = false;
   error = '';
@@ -138,33 +139,64 @@ export class QrScannerComponent implements OnDestroy {
   private track: MediaStreamTrack | null = null;
   private rafId = 0;
   private lastDecode = 0;
-  /** Intervalle mini entre deux décodages (~16 img/s) : fluide, sans surchauffer l'appareil. */
-  private readonly decodeIntervalMs = 60;
+  private tentatives = 0;
+  private sessionCamera = 0;
+  private decodingInProgress = false;
+  private barcodeDetector: { detect: (source: ImageBitmapSource) => Promise<Array<{ rawValue?: string }>> } | null = null;
+  private readonly decodeIntervalMs = 50;
   private readonly canvas = document.createElement('canvas');
+  private readonly contexte = this.canvas.getContext('2d', { willReadFrequently: true });
+
+  constructor() {
+    this.initBarcodeDetector();
+  }
+
+  private async initBarcodeDetector() {
+    const Detector = (window as any).BarcodeDetector;
+    if (!Detector) return;
+    try {
+      if (typeof Detector.getSupportedFormats === 'function') {
+        const formats: string[] = await Detector.getSupportedFormats();
+        if (!formats.includes('qr_code')) return;
+      }
+      this.barcodeDetector = new Detector({ formats: ['qr_code'] });
+    } catch {
+      this.barcodeDetector = null;
+    }
+  }
 
   async ouvrir() {
+    const session = ++this.sessionCamera;
     this.open = true;
     this.error = '';
+    this.lastDecode = 0;
+    this.tentatives = 0;
     if (!navigator.mediaDevices?.getUserMedia) {
       this.error = 'Caméra indisponible sur cet appareil ou ce navigateur (HTTPS requis). Utilisez « Scanner depuis une photo ».';
       return;
     }
     try {
       // Caméra arrière, la plus nette possible (le décodage, lui, est sous-échantillonné).
-      this.stream = await navigator.mediaDevices.getUserMedia({
+      const flux = await navigator.mediaDevices.getUserMedia({
         video: {
           facingMode: { ideal: 'environment' },
           width: { ideal: 1280 },
           height: { ideal: 720 }
         }
       });
+      if (!this.open || session !== this.sessionCamera) {
+        flux.getTracks().forEach(t => t.stop());
+        return;
+      }
+      this.stream = flux;
       this.track = this.stream.getVideoTracks()[0] ?? null;
-      // Mise au point continue + détection de la lampe torche (best-effort, selon l'appareil).
-      try { await this.track?.applyConstraints({ advanced: [{ focusMode: 'continuous' } as any] }); } catch { /* non supporté */ }
+      // La lecture démarre sans attendre la configuration de la mise au point.
+      this.track?.applyConstraints({ advanced: [{ focusMode: 'continuous' } as any] }).catch(() => { /* non supporté */ });
       const caps: any = this.track?.getCapabilities?.();
       this.torchDisponible = !!(caps && caps.torch);
-      setTimeout(() => this.demarrerLecture(), 0); // attend le rendu du <video>
+      setTimeout(() => { if (session === this.sessionCamera) this.demarrerLecture(); }, 0);
     } catch {
+      if (!this.open || session !== this.sessionCamera) return;
       this.error = 'Accès caméra refusé ou indisponible. Utilisez « Scanner depuis une photo ».';
     }
   }
@@ -195,17 +227,56 @@ export class QrScannerComponent implements OnDestroy {
     if (!video || !this.stream) return;
     video.srcObject = this.stream;
     video.play?.().catch(() => { /* autoplay géré par l'attribut */ });
+    const session = this.sessionCamera;
     const boucle = (t: number) => {
-      if (!this.open) return;
-      if (video.readyState === video.HAVE_ENOUGH_DATA && t - this.lastDecode >= this.decodeIntervalMs) {
+      if (!this.open || session !== this.sessionCamera) return;
+      if (!this.decodingInProgress
+          && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA
+          && video.videoWidth && video.videoHeight
+          && t - this.lastDecode >= this.decodeIntervalMs) {
         this.lastDecode = t;
-        // Décodage sous-échantillonné (≤ 640 px) : jsQR bien plus rapide sur mobile.
-        const code = this.decoderImage(video, video.videoWidth, video.videoHeight, 640, false);
-        if (code) { this.emettre(code); return; }
+        if (this.barcodeDetector) {
+          this.decodingInProgress = true;
+          this.barcodeDetector.detect(video).then(codes => {
+            this.decodingInProgress = false;
+            if (!this.open || session !== this.sessionCamera) return;
+            const valeur = codes.find(c => c.rawValue?.trim())?.rawValue?.trim();
+            if (valeur) {
+              this.emettre(valeur);
+            }
+          }).catch(() => {
+            this.decodingInProgress = false;
+            this.barcodeDetector = null;
+          });
+        } else {
+          // Repli jsQR : sous-échantillonnage plus agressif (512px) pour décoder 3x plus vite.
+          const essai = ++this.tentatives;
+          const zone = essai % 4 === 0 ? null : this.zoneDuCadre(video);
+          const thorough = essai % 8 === 0;
+          const code = zone
+            ? this.decoderImage(video, zone.largeur, zone.hauteur, 512, thorough, zone)
+            : this.decoderImage(video, video.videoWidth, video.videoHeight, 640, thorough);
+          if (code) { this.emettre(code); return; }
+        }
       }
       this.rafId = requestAnimationFrame(boucle);
     };
     this.rafId = requestAnimationFrame(boucle);
+  }
+
+  /** Convertit le cadre affiché en coordonnées de la vidéo (object-fit: cover). */
+  private zoneDuCadre(video: HTMLVideoElement): { x: number; y: number; largeur: number; hauteur: number } | null {
+    const cadre = this.cadreRef?.nativeElement.getBoundingClientRect();
+    const vue = video.getBoundingClientRect();
+    if (!cadre || !vue.width || !vue.height) return null;
+    const echelle = Math.max(vue.width / video.videoWidth, vue.height / video.videoHeight);
+    const decalageX = (video.videoWidth * echelle - vue.width) / 2;
+    const decalageY = (video.videoHeight * echelle - vue.height) / 2;
+    const x = Math.max(0, (cadre.left - vue.left + decalageX) / echelle);
+    const y = Math.max(0, (cadre.top - vue.top + decalageY) / echelle);
+    const droite = Math.min(video.videoWidth, (cadre.right - vue.left + decalageX) / echelle);
+    const bas = Math.min(video.videoHeight, (cadre.bottom - vue.top + decalageY) / echelle);
+    return droite > x && bas > y ? { x, y, largeur: droite - x, hauteur: bas - y } : null;
   }
 
   decoderFichier(event: Event) {
@@ -234,16 +305,18 @@ export class QrScannerComponent implements OnDestroy {
    * inversées (utile pour une photo, superflu pour le flux vidéo en direct).
    */
   private decoderImage(source: CanvasImageSource, srcW: number, srcH: number,
-                       maxSide: number, thorough: boolean): string | null {
+                       maxSide: number, thorough: boolean,
+                       zone?: { x: number; y: number; largeur: number; hauteur: number }): string | null {
     if (!srcW || !srcH) return null;
     const scale = maxSide > 0 ? Math.min(1, maxSide / Math.max(srcW, srcH)) : 1;
     const w = Math.max(1, Math.round(srcW * scale));
     const h = Math.max(1, Math.round(srcH * scale));
-    this.canvas.width = w;
-    this.canvas.height = h;
-    const ctx = this.canvas.getContext('2d', { willReadFrequently: true });
+    if (this.canvas.width !== w) this.canvas.width = w;
+    if (this.canvas.height !== h) this.canvas.height = h;
+    const ctx = this.contexte;
     if (!ctx) return null;
-    ctx.drawImage(source, 0, 0, w, h);
+    if (zone) ctx.drawImage(source, zone.x, zone.y, zone.largeur, zone.hauteur, 0, 0, w, h);
+    else ctx.drawImage(source, 0, 0, w, h);
     const donnees = ctx.getImageData(0, 0, w, h);
     const resultat = jsQR(donnees.data, w, h, { inversionAttempts: thorough ? 'attemptBoth' : 'dontInvert' });
     return resultat?.data?.trim() || null;
@@ -256,6 +329,8 @@ export class QrScannerComponent implements OnDestroy {
   }
 
   private arreter() {
+    ++this.sessionCamera;
+    this.decodingInProgress = false;
     cancelAnimationFrame(this.rafId);
     this.stream?.getTracks().forEach(t => t.stop());
     this.stream = null;
