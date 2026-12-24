@@ -447,8 +447,7 @@
   color: var(--text-muted);
 }
 
-/* Espaces régional et district — shell clair inspiré de la console OVHcloud.
-   Le thème est appliqué aux rôles régional, contrôleur et district; les autres espaces conservent leur chrome actuel. */
+/* Espaces régional, district, contrôle et administration — navigation claire commune. */
 .app-layout.regionale-theme {
   font-family: "Source Sans Pro", Inter, -apple-system, BlinkMacSystemFont, sans-serif;
   --bg: #f5f6f7;

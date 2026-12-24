@@ -4,8 +4,7 @@ import { Router, RouterModule } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { Observable, catchError, forkJoin, map, of } from 'rxjs';
 import { TuileActiviteComponent } from '../../shared/tuile-activite/tuile-activite.component';
-import { IndicateurComponent } from '../../shared/indicateur/indicateur.component';
-import { Teinte } from '../../shared/teintes';
+import { TEINTES, Teinte } from '../../shared/teintes';
 import { RegionService, Region } from '../../core/services/region.service';
 import { DistrictService } from '../../core/services/district.service';
 import { PharmacieService } from '../../core/services/pharmacie.service';
@@ -63,10 +62,13 @@ interface GroupeActivites {
 @Component({
   selector: 'app-espace-admin',
   standalone: true,
-  imports: [CommonModule, RouterModule, MatIconModule, TuileActiviteComponent, IndicateurComponent],
-  templateUrl: './espace-admin.component.html'
+  imports: [CommonModule, RouterModule, MatIconModule, TuileActiviteComponent],
+  templateUrl: './espace-admin.component.html',
+  styleUrls: ['./espace-admin.component.css']
 })
 export class EspaceAdminComponent implements OnInit {
+  readonly teintes = TEINTES;
+
   private regionService = inject(RegionService);
   private districtService = inject(DistrictService);
   private pharmacieService = inject(PharmacieService);
@@ -87,6 +89,17 @@ export class EspaceAdminComponent implements OnInit {
 
   pointsAttention: PointAttention[] = [];
   repartition: LigneRegion[] = [];
+
+  get indicateurs() {
+    return [
+      { icone: 'local_hospital', libelle: 'Structures sanitaires', valeur: this.valeur(this.structures), teinte: 'teal' as Teinte, lien: '/dashboard/structures-sanitaires' },
+      { icone: 'local_pharmacy', libelle: 'Pharmacies partenaires', valeur: this.valeur(this.pharmacies), teinte: 'purple' as Teinte, lien: '/dashboard/pharmacies' },
+      { icone: 'account_tree', libelle: 'Districts sanitaires', valeur: this.valeur(this.districts), teinte: 'indigo' as Teinte, lien: '/dashboard/districts' },
+      { icone: 'manage_accounts', libelle: 'Comptes actifs', valeur: this.valeurUtilisateurs, teinte: 'blue' as Teinte, lien: '/dashboard/utilisateurs' }
+    ];
+  }
+
+  trackParIndicateur = (_: number, i: { lien: string }) => i.lien;
 
   readonly groupes: GroupeActivites[] = [
     {

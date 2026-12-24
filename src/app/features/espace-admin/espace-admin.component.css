@@ -1,0 +1,115 @@
+:host {
+  display: block;
+  --appui: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.bouton-icone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--border-cadre);
+  border-radius: 10px;
+  background: var(--card-bg);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.bouton-icone mat-icon,
+.kpi-card__icon-wrap mat-icon {
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+}
+
+.bouton-icone:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.kpi-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--border-cadre);
+  border-radius: var(--radius-lg);
+  background: var(--card-bg);
+  box-shadow: var(--shadow-sm);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.kpi-card__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.kpi-card__icon-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+}
+
+.kpi-card__label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  line-height: 1.3;
+}
+
+.kpi-card__value {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.pressable {
+  transition: transform 160ms var(--appui), box-shadow 200ms ease,
+    border-color 200ms ease, background-color 200ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .carte-levee:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+    border-color: var(--primary);
+  }
+
+  .bouton-icone:hover:not(:disabled) {
+    background: var(--field-bg);
+    color: var(--text-primary);
+  }
+}
+
+.pressable:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.pressable:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pressable,
+  .pressable:hover,
+  .pressable:active:not(:disabled) {
+    transition: none;
+    transform: none;
+  }
+}

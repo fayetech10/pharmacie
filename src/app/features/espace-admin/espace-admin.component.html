@@ -1,22 +1,22 @@
-<div class="fade-in flex flex-col gap-6">
+<div class="admin-dashboard space-y-6">
 
   <!-- ═══════════ En-tête ═══════════ -->
-  <header class="flex flex-wrap items-end justify-between gap-3">
+  <header class="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
     <div class="min-w-0">
-      <p class="m-0 text-[13px] font-medium text-text-secondary first-letter:uppercase">
-        {{ aujourdhui | date:'EEEE d MMMM y':'':'fr' }}
+      <p class="m-0 text-[12px] font-semibold uppercase tracking-wider text-primary">
+        Administration
       </p>
-      <h1 class="m-0 mt-0.5 text-[22px] md:text-[26px] font-extrabold text-text-primary leading-tight">
-        {{ salutation }}{{ prenom ? ', ' + prenom : '' }}
+      <h1 class="m-0 text-[26px] font-bold leading-tight tracking-tight text-text-primary sm:text-[30px]">
+        Tableau de bord
       </h1>
-      <p class="m-0 mt-1 text-[14px] text-text-secondary">Vue d'ensemble du réseau SEN-CSU et de son paramétrage.</p>
+      <p class="m-0 text-[13px] text-text-secondary">
+        {{ aujourdhui | date:'EEEE d MMMM y':'':'fr' }} · Vue d'ensemble du réseau SEN-CSU
+      </p>
     </div>
     <button type="button"
-            class="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-white px-3.5 text-[13px] font-semibold text-text-secondary
-                   cursor-pointer transition hover:bg-field hover:text-text-primary disabled:cursor-default disabled:opacity-60"
+            class="bouton-icone pressable"
             (click)="chargerStatistiques()" [disabled]="chargement" aria-label="Actualiser les chiffres">
-      <mat-icon class="!text-[18px] !w-[18px] !h-[18px] motion-reduce:!animate-none" [class.animate-spin]="chargement">refresh</mat-icon>
-      <span class="max-sm:hidden">{{ chargement ? 'Actualisation…' : 'Actualiser' }}</span>
+      <mat-icon class="motion-reduce:!animate-none" [class.animate-spin]="chargement">refresh</mat-icon>
     </button>
   </header>
 
@@ -32,19 +32,18 @@
   </div>
 
   <!-- ═══════════ Indicateurs clés ═══════════ -->
-  <section aria-label="Indicateurs clés" class="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
-    <app-indicateur icone="local_hospital" teinte="teal" [cliquable]="true"
-                    [valeur]="valeur(structures)" libelle="Structures sanitaires"
-                    (click)="ouvrir('/dashboard/structures-sanitaires')"></app-indicateur>
-    <app-indicateur icone="local_pharmacy" teinte="purple" [cliquable]="true"
-                    [valeur]="valeur(pharmacies)" libelle="Pharmacies partenaires"
-                    (click)="ouvrir('/dashboard/pharmacies')"></app-indicateur>
-    <app-indicateur icone="account_tree" teinte="indigo" [cliquable]="true"
-                    [valeur]="valeur(districts)" libelle="Districts sanitaires"
-                    (click)="ouvrir('/dashboard/districts')"></app-indicateur>
-    <app-indicateur icone="manage_accounts" teinte="blue" [cliquable]="true"
-                    [valeur]="valeurUtilisateurs" libelle="Comptes actifs"
-                    (click)="ouvrir('/dashboard/utilisateurs')"></app-indicateur>
+  <section aria-labelledby="titre-indicateurs">
+    <h2 id="titre-indicateurs" class="mb-3 mt-0 text-[17px] font-bold text-text-primary">Vue d'ensemble</h2>
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4" [attr.aria-busy]="chargement">
+      <button *ngFor="let i of indicateurs; trackBy: trackParIndicateur" type="button"
+              class="kpi-card pressable carte-levee" (click)="ouvrir(i.lien)">
+        <span class="kpi-card__header">
+          <span class="kpi-card__icon-wrap" [ngClass]="teintes[i.teinte].pastille"><mat-icon>{{ i.icone }}</mat-icon></span>
+          <span class="kpi-card__label">{{ i.libelle }}</span>
+        </span>
+        <span class="kpi-card__value">{{ i.valeur }}</span>
+      </button>
+    </div>
   </section>
 
   <!-- ═══════════ Points d'attention + Répartition ═══════════ -->
@@ -163,7 +162,7 @@
 
   <!-- ═══════════ Accès aux écrans d'administration ═══════════ -->
   <section *ngFor="let g of groupes" [attr.aria-label]="g.titre">
-    <h2 class="m-0 mb-3 text-[12.5px] font-semibold uppercase tracking-wider text-text-secondary">{{ g.titre }}</h2>
+    <h2 class="m-0 mb-3 text-[17px] font-bold text-text-primary">{{ g.titre }}</h2>
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
       <app-tuile-activite *ngFor="let a of g.activites; trackBy: trackParLien"
                           [icone]="a.icone" [teinte]="a.teinte" [titre]="a.titre" [description]="a.description"
